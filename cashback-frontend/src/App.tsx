@@ -1,7 +1,8 @@
 import "./App.css";
 import { lazy, Suspense } from "react";
+import { PageLoading, RouteErrorBoundary } from "./components/RouteFeedback";
 import ActivityRules from './pages/ActivityRules';
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import ProductOffers from "./pages/ProductOffers";
 import { BonusesProvider } from "./context/BonusesContext";
 import { AuthProvider } from "./context/AuthContext";
@@ -51,6 +52,7 @@ const Dashboard = lazy(() => import("./pages/Dashboard"));
 
 export function AppRoutes() {
   const { lang, setLang } = useLang();
+  const location = useLocation();
   const L = lang.toUpperCase();
 
   return (
@@ -58,7 +60,8 @@ export function AppRoutes() {
       <Header />
       <CookieConsent />
 
-      <Suspense fallback={<div role="status" aria-busy="true" style={{ minHeight: 120 }} />}>
+      <RouteErrorBoundary resetKey={location.key} lang={lang}>
+      <Suspense fallback={<PageLoading lang={lang} />}>
       <Routes>
         <Route path="/forgot-password" element={<PasswordRecovery key="request" mode="request"/>}/>
         <Route path="/reset-password" element={<PasswordRecovery key="confirm" mode="confirm"/>}/>
@@ -164,6 +167,7 @@ export function AppRoutes() {
         <Route path="*" element={<Welcome lang={L} />} />
       </Routes>
       </Suspense>
+      </RouteErrorBoundary>
     </>
   );
 }
