@@ -301,6 +301,8 @@ test("active forum header exit invokes only forum logout", async () => {
     </MemoryRouter>
   );
 
+  await screen.findByText(/No topics/i);
+
   fireEvent.click(screen.getByRole("button", { name: "Exit Forum" }));
 
   expect(auth.logoutFromForum).toHaveBeenCalledTimes(1);

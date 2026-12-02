@@ -1,5 +1,5 @@
 import React from 'react';
-import {render,screen,within,fireEvent,waitFor} from '@testing-library/react';
+import {render,screen,within,fireEvent,waitFor,act} from '@testing-library/react';
 import {MemoryRouter} from 'react-router-dom';
 import Profile from './Profile';
 import copy from '../content/profilePresentation.json';
@@ -61,8 +61,8 @@ test('unavailable login history never substitutes registration or an unknown API
  expect(v.container.querySelector('#profile-tax input')).toBeNull();
  expect(screen.getByText(copy.ru.taxUnavailable)).toBeInTheDocument();
 });
-test('support/deletion are real official mail channels, not an inert delete action',()=>{
- mount();const d=document.getElementById('profile-deletion')!;
+test('support/deletion are real official mail channels, not an inert delete action',async()=>{
+ await act(async()=>{mount();});const d=document.getElementById('profile-deletion')!;
  expect(within(d).getByRole('link',{name:copy.ru.deleteRequest})).toHaveAttribute('href','mailto:privacy@cashbackplus.uk');
  expect(within(d).getByRole('link',{name:copy.ru.privacy})).toHaveAttribute('href','/privacy');
  expect(d.querySelector('button')).toBeNull();
@@ -74,8 +74,8 @@ test('demo section is conditional and developer quota buttons are hidden even wh
  expect(document.getElementById('profile-demo')).toBeNull();
  expect(screen.queryByText(/Тест лимита без начисления/)).toBeNull();
 });
-test('Profile no longer mounts activity or appeals even when the activity feature is disabled',()=>{
- process.env.REACT_APP_ACTIVITY_LIMITS='false';mount();
+test('Profile no longer mounts activity or appeals even when the activity feature is disabled',async()=>{
+ process.env.REACT_APP_ACTIVITY_LIMITS='false';await act(async()=>{mount();});
  expect(document.querySelector('#profile-limits')).toBeNull();
  expect(document.querySelector('#profile-appeals')).toBeNull();
  expect((fetch as jest.Mock).mock.calls.some(([u])=>String(u).includes('/activity/'))).toBe(false);

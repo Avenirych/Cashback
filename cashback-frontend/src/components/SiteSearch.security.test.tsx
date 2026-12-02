@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import SiteSearch from './SiteSearch';
 
@@ -38,8 +38,8 @@ test('duplicate indexed routes retain a single safe link and document content',a
  (fetch as jest.Mock).mockResolvedValue({ok:true,json:async()=>[documentPage,documentPage]});setup('retention');
  await screen.findByRole('link',{name:/Privacy/});expect(screen.getAllByRole('link')).toHaveLength(1);
 });
-test.each([['ru','Найти'],['en','Search']])('preserves indexed language and editable query %s',(language,button)=>{
- mockLanguage=language;setup();expect(screen.getByRole('button',{name:button})).toBeInTheDocument();
+test.each([['ru','Найти'],['en','Search']])('preserves indexed language and editable query %s',async(language,button)=>{
+ mockLanguage=language;await act(async()=>{setup();});expect(screen.getByRole('button',{name:button})).toBeInTheDocument();
  fireEvent.change(screen.getByRole('searchbox'),{target:{value:'  retention  '}});
  fireEvent.submit(screen.getByRole('searchbox').closest('form')!);
  expect(screen.getByTestId('location')).toHaveTextContent('/search?q=retention');
