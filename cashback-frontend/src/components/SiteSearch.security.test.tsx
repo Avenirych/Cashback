@@ -45,3 +45,47 @@ test.each([['ru','Найти'],['en','Search']])('preserves indexed language and
  expect(screen.getByTestId('location')).toHaveTextContent('/search?q=retention');
  expect(screen.getByRole('searchbox')).toHaveValue('retention');
 });
+
+
+describe('functional staging search',()=>{
+  let stagingSearch: typeof import('./SiteSearch').default;
+
+  beforeAll(()=>{
+    const sharedRouter=jest.requireActual('react-router-dom');
+    jest.isolateModules(()=>{
+      jest.doMock('react',()=>React);
+      jest.doMock('react-router-dom',()=>sharedRouter);
+      jest.doMock('./FunctionalStagingGate',()=>({functionalStagingBuild:true}));
+      stagingSearch=require('./SiteSearch').default;
+    });
+  });
+
+  afterAll(()=>{
+    jest.dontMock('react');
+    jest.dontMock('react-router-dom');
+    jest.dontMock('./FunctionalStagingGate');
+  });
+
+  test('protected moderation is absent from fallback search',async()=>{
+    (fetch as jest.Mock).mockResolvedValue({ok:true,json:async()=>[]});
+    const Search=stagingSearch;
+    render(<MemoryRouter initialEntries={['/search?q=moderation']}><Search resultsPage/></MemoryRouter>);
+    await waitFor(()=>expect(fetch).toHaveBeenCalled());
+    expect(document.querySelector('a[href="/forum/moderation"]')).toBeNull();
+  });
+
+  test('downloaded index cannot reintroduce protected moderation',async()=>{
+    (fetch as jest.Mock).mockResolvedValue({
+      ok:true,
+      json:async()=>[
+        {path:'/forum/moderation',title:'Protected moderation',titleEn:'Protected moderation',text:'stagingmarker'},
+        {path:'/activity-limits',title:'Public activity rules',titleEn:'Public activity rules',text:'stagingmarker'}
+      ]
+    });
+    const Search=stagingSearch;
+    render(<MemoryRouter initialEntries={['/search?q=stagingmarker']}><Search resultsPage/></MemoryRouter>);
+    expect(await screen.findByRole('link',{name:/Public activity rules/})).toHaveAttribute('href','/activity-limits');
+    expect(document.querySelector('a[href="/forum/moderation"]')).toBeNull();
+    expect(screen.queryByRole('link',{name:/Protected moderation/})).toBeNull();
+  });
+});

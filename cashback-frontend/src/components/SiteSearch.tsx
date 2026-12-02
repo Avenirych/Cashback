@@ -2,10 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useLang } from "../context/LanguageContext";
 import "./SiteSearch.css";
+import { functionalStagingBuild } from "./FunctionalStagingGate";
 
 type SearchPage = { path: string; title: string; titleEn: string; text: string };
 
-export const fallbackPages: SearchPage[] = [
+const publicSearchPages: SearchPage[] = [
   { path: "/cookies", title: "Политика Cookies", titleEn: "Cookie Policy", text: "cookies файлы cookie" },
   { path: "/", title: "Главная", titleEn: "Home", text: "cashback welcome главная старт" },
   { path: "/about", title: "О нас", titleEn: "About us", text: "компания проект about" },
@@ -21,7 +22,15 @@ export const fallbackPages: SearchPage[] = [
   { path: "/privacy", title: "Конфиденциальность", titleEn: "Privacy policy", text: "личные данные privacy" },
   { path: "/product-offers", title: "Предложения", titleEn: "Product offers", text: "товары предложения offers" },
   { path: "/forum/rules", title: "Правила форума", titleEn: "Forum rules", text: "форум правила" },
+  { path: "/activity-limits", title: "Правила активности", titleEn: "Activity rules", text: "activity limits rules" },
+  { path: "/forum/moderation", title: "Модерация, уведомления и апелляции", titleEn: "Moderation, notices and appeals", text: "moderation notices appeals" },
 ];
+
+export function getPublicSearchPages(staging: boolean): SearchPage[] {
+  return publicSearchPages.filter(page => !staging || page.path !== "/forum/moderation");
+}
+
+export const fallbackPages = getPublicSearchPages(functionalStagingBuild);
 
 // Keep the existing DE/FR labels and keywords independently of generated titles.
 const localizedPages: Record<string, { de: string; fr: string; keywords: string }> = {
@@ -37,6 +46,11 @@ const localizedPages: Record<string, { de: string; fr: string; keywords: string 
   "/contacts": { de: "Kontakt", fr: "Contacts", keywords: "почта связь email support contact" },
   "/terms": { de: "Nutzungsbedingungen", fr: "Conditions d'utilisation", keywords: "правила соглашение terms" },
   "/privacy": { de: "Datenschutz", fr: "Confidentialité", keywords: "данные приватность privacy" },
+  "/cookies": { de: "Cookie-Richtlinie", fr: "Politique de cookies", keywords: "cookies" },
+  "/product-offers": { de: "Produktangebote", fr: "Offres de produits", keywords: "offers products" },
+  "/forum/rules": { de: "Forenregeln", fr: "Règles du forum", keywords: "forum rules" },
+  "/activity-limits": { de: "Aktivitätsregeln", fr: "Règles d’activité", keywords: "activity limits rules" },
+  "/forum/moderation": { de: "Moderation, Mitteilungen und Einsprüche", fr: "Modération, notifications et recours", keywords: "moderation notices appeals" },
 };
 
 // Only these known static React routes may come from the JSON index.

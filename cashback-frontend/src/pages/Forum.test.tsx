@@ -267,7 +267,7 @@ test("topic list token switches abort stale reads and clear old discussion data"
 
 test.each(["/forum", "/forum/topics", "/forum/topics/1", "/forum/topic/1", "/topic/1"])("application route %s preserves read-only access and topic alias compatibility", async path => {
   (fetch as jest.Mock).mockImplementation(async url => ({
-    ok: true, json: async () => String(url).includes("/forum/topics") ? [{ id: 1, title: "Contract discussion", created_at: "2026-02-01", author: profile }] :
+    ok: true, json: async () => String(url).endsWith("/search-index.json") ? [] : String(url).includes("/forum/topics") ? [{ id: 1, title: "Contract discussion", created_at: "2026-02-01", author: profile }] :
       String(url).includes("/forum/posts") ? [] : { id: 1, title: "Contract discussion", author: profile },
   }));
   render(<LanguageProvider><MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter></LanguageProvider>);

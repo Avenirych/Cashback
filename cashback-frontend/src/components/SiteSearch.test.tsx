@@ -2,7 +2,7 @@ import React from 'react';
 import {render,screen,fireEvent,waitFor} from '@testing-library/react';
 import {MemoryRouter,Routes,Route,useLocation} from 'react-router-dom';
 import Header from './Header';
-import SiteSearch from './SiteSearch';
+import SiteSearch, {getPublicSearchPages} from './SiteSearch';
 let mockLanguage='ru';
 jest.mock('../context/LanguageContext',()=>({useLang:()=>({lang:mockLanguage,setLang:jest.fn()})}));
 jest.mock('../context/AuthContext',()=>({useAuth:()=>({user:null,forumUser:null,logout:jest.fn()})}));
@@ -22,4 +22,54 @@ test('an abort-aware index request settles on unmount without logging a failure'
  try {(fetch as jest.Mock).mockImplementation((_url,options)=>new Promise((_resolve,reject)=>{options.signal.addEventListener('abort',()=>{settled=true;reject(new DOMException('Aborted','AbortError'));},{once:true});}));
  const view=setup();view.unmount();await waitFor(()=>expect(settled).toBe(true));expect(warning).not.toHaveBeenCalled();
  } finally {warning.mockRestore();}
+});
+
+
+test('public search routes match the generated index',()=>{
+  const index=require('../../public/search-index.json') as Array<{path:string}>;
+  const paths=getPublicSearchPages(false).map(page=>page.path).sort();
+  expect(paths).toHaveLength(17);
+  expect(paths).toEqual(index.map(page=>page.path).sort());
+});
+
+test('functional staging excludes the protected moderation destination',()=>{
+  const normal=getPublicSearchPages(false).map(page=>page.path);
+  const staging=getPublicSearchPages(true).map(page=>page.path);
+  expect(staging).toHaveLength(16);
+  expect(staging).not.toContain('/forum/moderation');
+  expect(staging).toContain('/activity-limits');
+  expect(staging).toEqual(normal.filter(path=>path!=='/forum/moderation'));
+});
+
+test.each([
+  ['/activity-limits','activitymarker'],
+  ['/forum/moderation','moderationmarker']
+])('new public route %s accepts indexed content',async(path,marker)=>{
+  (fetch as jest.Mock).mockResolvedValue({
+    ok:true,
+    json:async()=>[{path,title:'Public document',titleEn:'Public document',text:marker}]
+  });
+  setup('/search?q='+marker);
+  expect(await screen.findByRole('link',{name:/Public document/})).toHaveAttribute('href',path);
+});
+
+test.each([
+  ['de','/cookies','Cookie-Richtlinie'],
+  ['fr','/cookies','Politique de cookies'],
+  ['de','/product-offers','Produktangebote'],
+  ['fr','/product-offers','Offres de produits'],
+  ['de','/forum/rules','Forenregeln'],
+  ['fr','/forum/rules','R\u00e8gles du forum'],
+  ['de','/activity-limits','Aktivit\u00e4tsregeln'],
+  ['fr','/activity-limits','R\u00e8gles d\u2019activit\u00e9'],
+  ['de','/forum/moderation','Moderation, Mitteilungen und Einspr\u00fcche'],
+  ['fr','/forum/moderation','Mod\u00e9ration, notifications et recours']
+])('localized search title %s %s',async(language,path,title)=>{
+  mockLanguage=language;
+  (fetch as jest.Mock).mockResolvedValue({
+    ok:true,
+    json:async()=>[{path,title:'Document',titleEn:'Document',text:'localizedmarker'}]
+  });
+  setup('/search?q=localizedmarker');
+  expect(await screen.findByRole('link',{name:new RegExp(title)})).toHaveAttribute('href',path);
 });
