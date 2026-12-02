@@ -1,4 +1,5 @@
 import "./App.css";
+import { lazy, Suspense } from "react";
 import ActivityRules from './pages/ActivityRules';
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import ProductOffers from "./pages/ProductOffers";
@@ -15,7 +16,6 @@ import CookieConsent from "./components/CookieConsent";
 import BonusGuard from "./components/BonusGuard";
 import ProtectedGuard from "./components/ProtectedGuard";
 import ForumGuard from "./components/ForumGuard";
-import ForumRegister from "./pages/ForumRegister";
 import ForumRules from "./pages/ForumRules";
 
 import FAQ from "./pages/FAQ";
@@ -30,22 +30,24 @@ import Bonuses from "./pages/Bonuses";
 import BonusAds from "./pages/BonusAds";
 import BonusResearch from "./pages/BonusResearch";
 import ResearchDirection from "./pages/ResearchDirection";
-import Profile from "./pages/Profile";
-import MyActivity from "./pages/MyActivity";
-import TopicsPage from "./pages/TopicsPage";
-import Topic from "./pages/Topic";
-import Login from "./pages/Login";
-import PasswordRecovery from "./pages/PasswordRecovery";
-import Register from "./pages/Register";
-import VerifyEmail from "./pages/VerifyEmail";
 import ReviewEntry from "./pages/ReviewEntry";
 import ModerationPolicy from "./pages/ModerationPolicy";
 import FunctionalStagingGate,{functionalStagingBuild} from "./components/FunctionalStagingGate";
-import ModerationCenter from "./pages/ModerationCenter";
-import ReviewHistory from './pages/ReviewHistory';
 import Shop from "./pages/Shop";
 import PartnerNotConnected from "./pages/PartnerNotConnected";
-import Dashboard from "./pages/Dashboard";
+
+const ForumRegister = lazy(() => import("./pages/ForumRegister"));
+const Profile = lazy(() => import("./pages/Profile"));
+const MyActivity = lazy(() => import("./pages/MyActivity"));
+const TopicsPage = lazy(() => import("./pages/TopicsPage"));
+const Topic = lazy(() => import("./pages/Topic"));
+const Login = lazy(() => import("./pages/Login"));
+const PasswordRecovery = lazy(() => import("./pages/PasswordRecovery"));
+const Register = lazy(() => import("./pages/Register"));
+const VerifyEmail = lazy(() => import("./pages/VerifyEmail"));
+const ModerationCenter = lazy(() => import("./pages/ModerationCenter"));
+const ReviewHistory = lazy(() => import("./pages/ReviewHistory"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
 
 export function AppRoutes() {
   const { lang, setLang } = useLang();
@@ -56,6 +58,7 @@ export function AppRoutes() {
       <Header />
       <CookieConsent />
 
+      <Suspense fallback={<div role="status" aria-busy="true" style={{ minHeight: 120 }} />}>
       <Routes>
         <Route path="/forgot-password" element={<PasswordRecovery key="request" mode="request"/>}/>
         <Route path="/reset-password" element={<PasswordRecovery key="confirm" mode="confirm"/>}/>
@@ -160,6 +163,7 @@ export function AppRoutes() {
         />
         <Route path="*" element={<Welcome lang={L} />} />
       </Routes>
+      </Suspense>
     </>
   );
 }

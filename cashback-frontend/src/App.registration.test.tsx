@@ -1,5 +1,5 @@
 import React from 'react';
-import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import App from './App';
 import {translations} from './i18n';
 
@@ -18,9 +18,11 @@ afterEach(() => {
   if (originalReviews === undefined) delete process.env.REACT_APP_LOCAL_DEMO_REVIEWS;
   else process.env.REACT_APP_LOCAL_DEMO_REVIEWS = originalReviews;
 });
-function open(path: string) {
+async function open(path: string) {
   window.history.replaceState({}, '', path);
-  return render(<App/>);
+  const view = render(<App/>);
+  await act(async () => {});
+  return view;
 }
 function expectRegistration() {
   for (const id of ['firstName','lastName','email','phone','password','age-confirmed','terms','privacy-acknowledged','marketing-requested']) {
@@ -31,31 +33,36 @@ function expectRegistration() {
   expect(window.location.pathname).toBe('/register');
 }
 
-test.each(['RU','EN','DE','FR'] as const)('direct registration renders the real form in demo preview: %s', lang => {
-  localStorage.setItem('lang',lang.toLowerCase()); open('/register'); expectRegistration();
+test.each(['RU','EN','DE','FR'] as const)('direct registration renders the real form in demo preview: %s', async lang => {
+  localStorage.setItem('lang',lang.toLowerCase()); await open('/register'); await waitFor(expectRegistration);
   expect(screen.getByText(translations[lang].registrationLegal.age)).toBeInTheDocument();
 });
-test('a fresh mount at the same URL preserves route selection', () => {
-  const view = open('/register'); expectRegistration(); view.unmount();
-  open('/register'); expectRegistration();
+test('a fresh mount at the same URL preserves route selection', async () => {
+  const view = await open('/register'); await waitFor(expectRegistration); view.unmount();
+  await open('/register'); await waitFor(expectRegistration);
 });
 test('forum -> header login -> registration renders the form without demo substitution', async () => {
-  open('/forum');
-  fireEvent.click(screen.getByRole('button',{name:'Вход / Регистрация'}));
+  await open('/forum');
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button',{name:'Вход / Регистрация'}));
+  });
   expect(window.location.pathname).toBe('/login');
-  fireEvent.click(screen.getByRole('link',{name:'Регистрация'}));
-  expectRegistration();
+  const registrationLink = await screen.findByRole('link',{name:'Регистрация'});
+  await act(async () => {
+    fireEvent.click(registrationLink);
+  });
+  await waitFor(expectRegistration);
   await waitFor(()=>expect(global.fetch).toHaveBeenCalled());
   expect((global.fetch as jest.Mock).mock.calls.every(([,init]) => !init?.method || init.method === 'GET')).toBe(true);
 });
-test.each(['/forum/reviews/new'])('demo restrictions remain on %s', path => {
-  open(path);
+test.each(['/forum/reviews/new'])('demo restrictions remain on %s', async path => {
+  await open(path);
   expect(screen.getByRole('heading',{name:'Демонстрационный режим'})).toBeInTheDocument();
   expect(document.getElementById('firstName')).not.toBeInTheDocument();
   expect(window.location.pathname).toBe(path);
 });
-test('moderation policy is public in demo mode without activating moderation tools', () => {
-  open('/forum/moderation');
+test('moderation policy is public in demo mode without activating moderation tools', async () => {
+  await open('/forum/moderation');
   expect(screen.getByRole('heading',{name:'Модерация, уведомления и апелляции'})).toBeInTheDocument();
   expect(document.querySelectorAll('details')).toHaveLength(16);
   expect(screen.getByText('Инструменты модерации недоступны в демонстрационном режиме.')).toBeInTheDocument();
@@ -64,8 +71,8 @@ test('moderation policy is public in demo mode without activating moderation too
   expect((global.fetch as jest.Mock).mock.calls.some(([url])=>String(url).includes('/forum/moderation/'))).toBe(false);
 });
 test('protected profile still redirects anonymous visitors to registration', async () => {
-  open('/profile'); await waitFor(expectRegistration);
+  await open('/profile'); await waitFor(expectRegistration);
 });
-test('the normal non-demo registration route also remains available', () => {
-  process.env.REACT_APP_DEMO_ONLY = 'false'; open('/register'); expectRegistration();
+test('the normal non-demo registration route also remains available', async () => {
+  process.env.REACT_APP_DEMO_ONLY = 'false'; await open('/register'); await waitFor(expectRegistration);
 });
