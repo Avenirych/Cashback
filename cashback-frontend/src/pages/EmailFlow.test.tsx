@@ -10,19 +10,19 @@ const mockUseAuth=useAuth as jest.Mock;
 let auth:any;
 afterEach(()=>jest.restoreAllMocks());
 beforeEach(()=>{sessionStorage.clear();auth={user:{id:1,email:'buyer@example.test',email_verified:false},loading:false,register:jest.fn(),verifyEmail:jest.fn().mockResolvedValue(undefined),resendVerification:jest.fn().mockResolvedValue({message:'generic'}),checkVerification:jest.fn().mockResolvedValue(false)};mockUseAuth.mockImplementation(()=>auth);});
-function verify(url='/verify-email?token='+ 'a'.repeat(64)){return render(<MemoryRouter initialEntries={[url]}><VerifyEmail lang="ru" /></MemoryRouter>);}
-test('valid link verifies once under StrictMode and provides real profile link',async()=>{render(<React.StrictMode><MemoryRouter initialEntries={['/verify-email?token='+ 'a'.repeat(64)]}><VerifyEmail lang="ru"/></MemoryRouter></React.StrictMode>);await screen.findByText('Электронная почта подтверждена!');expect(auth.verifyEmail).toHaveBeenCalledTimes(1);expect(screen.getByRole('link',{name:'Перейти в профиль'})).toHaveAttribute('href','/profile');});
+function verify(url='/verify-email?token='+ 'a'.repeat(64)){return render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[url]}><VerifyEmail lang="ru" /></MemoryRouter>);}
+test('valid link verifies once under StrictMode and provides real profile link',async()=>{render(<React.StrictMode><MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/verify-email?token='+ 'a'.repeat(64)]}><VerifyEmail lang="ru"/></MemoryRouter></React.StrictMode>);await screen.findByText('Электронная почта подтверждена!');expect(auth.verifyEmail).toHaveBeenCalledTimes(1);expect(screen.getByRole('link',{name:'Перейти в профиль'})).toHaveAttribute('href','/profile');});
 test('invalid/expired/reused response never grants profile and allows resend',async()=>{auth.verifyEmail.mockRejectedValue(new Error('invalid'));verify();await screen.findByRole('alert');expect(screen.queryByText('Электронная почта подтверждена!')).not.toBeInTheDocument();fireEvent.change(screen.getByLabelText('Электронная почта'),{target:{value:'buyer@example.test'}});fireEvent.click(screen.getByText('Отправить письмо ещё раз'));await waitFor(()=>expect(auth.resendVerification).toHaveBeenCalledWith('buyer@example.test'));});
-test('original registration tab checks server and only then shows verified state',async()=>{const view=render(<MemoryRouter><Register lang="RU" onLangChange={()=>{}} /></MemoryRouter>);fireEvent.click(screen.getByText('Проверить подтверждение'));await screen.findByText(/Почта ещё не подтверждена/);expect(screen.queryByText('Электронная почта подтверждена!')).not.toBeInTheDocument();auth.user={...auth.user,email_verified:true};auth.checkVerification.mockResolvedValue(true);fireEvent.click(screen.getByText('Проверить подтверждение'));await waitFor(()=>expect(auth.checkVerification).toHaveBeenCalledTimes(2));view.rerender(<MemoryRouter><Register lang="RU" onLangChange={()=>{}} /></MemoryRouter>);expect(screen.getByText('Электронная почта подтверждена!')).toBeInTheDocument();expect(screen.getByRole('link',{name:'Перейти в профиль'})).toHaveAttribute('href','/profile');expect(screen.queryByText(/Mailpit/)).not.toBeInTheDocument();});
+test('original registration tab checks server and only then shows verified state',async()=>{const view=render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Register lang="RU" onLangChange={()=>{}} /></MemoryRouter>);fireEvent.click(screen.getByText('Проверить подтверждение'));await screen.findByText(/Почта ещё не подтверждена/);expect(screen.queryByText('Электронная почта подтверждена!')).not.toBeInTheDocument();auth.user={...auth.user,email_verified:true};auth.checkVerification.mockResolvedValue(true);fireEvent.click(screen.getByText('Проверить подтверждение'));await waitFor(()=>expect(auth.checkVerification).toHaveBeenCalledTimes(2));view.rerender(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Register lang="RU" onLangChange={()=>{}} /></MemoryRouter>);expect(screen.getByText('Электронная почта подтверждена!')).toBeInTheDocument();expect(screen.getByRole('link',{name:'Перейти в профиль'})).toHaveAttribute('href','/profile');expect(screen.queryByText(/Mailpit/)).not.toBeInTheDocument();});
 test('failed server check never declares success',async()=>{auth.checkVerification.mockRejectedValue(new Error('offline'));verify('/verify-email');fireEvent.click(screen.getByText('Проверить почту'));await screen.findByText(/Не удалось выполнить запрос/);expect(screen.queryByText('Электронная почта подтверждена!')).not.toBeInTheDocument();});
 
 test('pending registration prominently exposes local test inbox only with exact development guard',()=>{
  const guard=jest.spyOn(mailbox,'localTestMailboxEnabled').mockReturnValue(true);
- const view=render(<MemoryRouter><Register lang="RU" onLangChange={()=>{}} /></MemoryRouter>);
+ const view=render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Register lang="RU" onLangChange={()=>{}} /></MemoryRouter>);
  expect(screen.getByRole('heading',{name:'Подтвердите электронную почту'})).toBeInTheDocument();
  expect(screen.getByRole('link',{name:'Проверить почту'})).toHaveAttribute('href','http://127.0.0.1:8036/');
  expect(screen.getByText(/не приходят в ваш обычный ящик/)).toBeInTheDocument();
- guard.mockReturnValue(false);view.rerender(<MemoryRouter><Register lang="RU" onLangChange={()=>{}} /></MemoryRouter>);
+ guard.mockReturnValue(false);view.rerender(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Register lang="RU" onLangChange={()=>{}} /></MemoryRouter>);
  expect(screen.queryByRole('link',{name:'Проверить почту'})).not.toBeInTheDocument();guard.mockRestore();
 });
 test.each([
@@ -37,7 +37,7 @@ test.each([
 test('successful form submission switches immediately to prominent confirmation instructions',async()=>{
  auth.user=null;auth.register.mockResolvedValue({verification_email_sent:true});
  const guard=jest.spyOn(mailbox,'localTestMailboxEnabled').mockReturnValue(true);
- render(<MemoryRouter><Register lang="RU" onLangChange={()=>{}} /></MemoryRouter>);
+ render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Register lang="RU" onLangChange={()=>{}} /></MemoryRouter>);
  fireEvent.change(screen.getByLabelText('Имя'),{target:{value:'Test'}});
  fireEvent.change(screen.getByLabelText('Фамилия'),{target:{value:'Buyer'}});
  fireEvent.change(screen.getByLabelText('Телефон'),{target:{value:'02079460123'}});

@@ -15,7 +15,7 @@ beforeEach(() => {
   mockRegister = jest.fn().mockResolvedValue({verification_email_sent: true});
 });
 function mount(lang = 'RU') {
-  return render(<MemoryRouter><Register lang={lang} onLangChange={() => {}} /></MemoryRouter>);
+  return render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Register lang={lang} onLangChange={() => {}} /></MemoryRouter>);
 }
 function validFields() {
   for (const [id, value] of [['firstName','Demo'], ['lastName','Buyer'],

@@ -12,7 +12,7 @@ jest.mock('../onboarding',()=>({useOnboarding:()=>({eligible:mockEligible})}));
 const paths=['surveys','focus-groups','ux','mystery-shopping','health','b2b','diaries','communities','academic','experts'];
 function Location(){const l=useLocation();return <output data-testid="location">{JSON.stringify({pathname:l.pathname,search:l.search,state:l.state})}</output>}
 function location(){return JSON.parse(screen.getByTestId('location').textContent!)}
-function mount(){return render(<MemoryRouter initialEntries={['/bonuses/research']}><BonusResearch/><Location/></MemoryRouter>)}
+function mount(){return render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/bonuses/research']}><BonusResearch/><Location/></MemoryRouter>)}
 beforeEach(()=>{mockLang='RU';mockUser=null;mockToken=null;mockLoading=false;mockEligible=false;global.fetch=jest.fn();});
 
 test.each(['RU','EN','DE','FR'] as const)('%s has ten complete cards, intact legal blocks and qualified example ranges',lang=>{

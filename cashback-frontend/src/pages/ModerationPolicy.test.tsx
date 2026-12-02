@@ -13,7 +13,7 @@ const originalDemo=process.env.REACT_APP_DEMO_ONLY;
 const codes=['ru','en','de','fr'] as const;
 beforeEach(()=>{mockLang='ru';mockAuth={user:null,token:null,loading:false};process.env.REACT_APP_DEMO_ONLY='true';global.fetch=jest.fn();});
 afterEach(()=>{if(originalDemo===undefined)delete process.env.REACT_APP_DEMO_ONLY;else process.env.REACT_APP_DEMO_ONLY=originalDemo;});
-function mount(){return render(<MemoryRouter initialEntries={['/forum/moderation']}><ModerationPolicy/></MemoryRouter>);}
+function mount(){return render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/forum/moderation']}><ModerationPolicy/></MemoryRouter>);}
 const kind=(line:string)=>line.startsWith('### ')?'heading':line.startsWith('- ')?'list':'paragraph';
 test.each(codes)('%s: all sixteen complete panels, four nested sanction headings, date, links and ARIA',lang=>{
  mockLang=lang;const view=mount();
@@ -46,7 +46,7 @@ test.each(['en','de','fr'] as const)('%s: complete translation with every list, 
  content.rules[lang].forEach(([title,body],i)=>{expect(/[А-Яа-яЁё]/.test(title+body)).toBe(false);expect(body.split('\n').map(kind)).toEqual(content.rules.ru[i][1].split('\n').map(kind));expect(body.match(/\d+/g)).toEqual(content.rules.ru[i][1].match(/\d+/g));});
 });
 test('keyboard toggling preserves focus and multiple panels; language switch resets them',()=>{
- const view=mount(),q=view.container.querySelectorAll('summary');q[0].focus();fireEvent.keyDown(q[0],{key:'Enter'});fireEvent.keyDown(q[1],{key:' '});expect(view.container.querySelectorAll('details[open]')).toHaveLength(2);expect(document.activeElement).toBe(q[0]);fireEvent.keyDown(q[0],{key:' '});expect(view.container.querySelectorAll('details[open]')).toHaveLength(1);mockLang='de';view.rerender(<MemoryRouter><ModerationPolicy/></MemoryRouter>);expect(view.container.querySelectorAll('details[open]')).toHaveLength(0);
+ const view=mount(),q=view.container.querySelectorAll('summary');q[0].focus();fireEvent.keyDown(q[0],{key:'Enter'});fireEvent.keyDown(q[1],{key:' '});expect(view.container.querySelectorAll('details[open]')).toHaveLength(2);expect(document.activeElement).toBe(q[0]);fireEvent.keyDown(q[0],{key:' '});expect(view.container.querySelectorAll('details[open]')).toHaveLength(1);mockLang='de';view.rerender(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><ModerationPolicy/></MemoryRouter>);expect(view.container.querySelectorAll('details[open]')).toHaveLength(0);
 });
 test.each(['true','false'])('authenticated policy links to relocated controls, demo=%s',demo=>{
  process.env.REACT_APP_DEMO_ONLY=demo;mockAuth={user:{id:1,email_verified:true},token:'fixture',loading:false};mount();

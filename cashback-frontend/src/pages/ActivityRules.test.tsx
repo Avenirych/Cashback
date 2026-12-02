@@ -11,7 +11,7 @@ jest.mock('../context/LanguageContext',()=>({useLang:()=>({lang:mockLang})}));
 jest.mock('../components/Footer',()=>()=>null);
 const codes=['ru','en','de','fr'] as const;
 beforeEach(()=>{mockLang='ru';global.fetch=jest.fn().mockResolvedValue({ok:true,json:async()=>({limits:[{action:'video',period:'day',maximum:7},{action:'research',period:'month',maximum:null}]})});});
-function mount(){return render(<MemoryRouter><ActivityRules/></MemoryRouter>);}
+function mount(){return render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><ActivityRules/></MemoryRouter>);}
 test.each(codes)('%s: sixteen complete closed sections, lists, ordering and all numeric limits',async lang=>{
  mockLang=lang;const view=mount(),t=activityCopy[lang];
  expect(screen.getByRole('heading',{name:t.rules})).toBeInTheDocument();
@@ -38,7 +38,7 @@ test('RU wording matches owner source; translations preserve every block, list a
  for(const code of codes){expect(content.rules[code]).toHaveLength(16);content.rules[code].forEach((s,i)=>{expect(s.blocks.map(b=>typeof b==='string'?0:b.length)).toEqual(content.rules.ru[i].blocks.map(b=>typeof b==='string'?0:b.length));});expect(flatten(content.rules[code]).match(/\d+/g)).toEqual(flatten(content.rules.ru).match(/\d+/g));if(code!=='ru')expect(/[А-Яа-яЁё]/.test(flatten(content.rules[code]))).toBe(false);}
 });
 test('Enter and Space toggle independently; changing language closes all panels without refetch',async()=>{
- const view=mount();await screen.findByText('Видео: 7 сегодня · UTC');const q=view.container.querySelectorAll('summary');q[0].focus();fireEvent.keyDown(q[0],{key:'Enter'});fireEvent.keyDown(q[1],{key:' '});expect(view.container.querySelectorAll('details[open]')).toHaveLength(2);expect(document.activeElement).toBe(q[0]);fireEvent.keyDown(q[0],{key:' '});expect(view.container.querySelectorAll('details[open]')).toHaveLength(1);mockLang='de';view.rerender(<MemoryRouter><ActivityRules/></MemoryRouter>);expect(view.container.querySelectorAll('details[open]')).toHaveLength(0);expect(screen.getByRole('heading',{name:activityCopy.de.rules})).toBeInTheDocument();expect(fetch).toHaveBeenCalledTimes(1);
+ const view=mount();await screen.findByText('Видео: 7 сегодня · UTC');const q=view.container.querySelectorAll('summary');q[0].focus();fireEvent.keyDown(q[0],{key:'Enter'});fireEvent.keyDown(q[1],{key:' '});expect(view.container.querySelectorAll('details[open]')).toHaveLength(2);expect(document.activeElement).toBe(q[0]);fireEvent.keyDown(q[0],{key:' '});expect(view.container.querySelectorAll('details[open]')).toHaveLength(1);mockLang='de';view.rerender(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><ActivityRules/></MemoryRouter>);expect(view.container.querySelectorAll('details[open]')).toHaveLength(0);expect(screen.getByRole('heading',{name:activityCopy.de.rules})).toBeInTheDocument();expect(fetch).toHaveBeenCalledTimes(1);
 });
 test.each(['http','network'])('%s error preserves the alert, rules and navigation',async kind=>{
  (fetch as jest.Mock)[kind==='http'?'mockResolvedValueOnce':'mockRejectedValueOnce'](kind==='http'?{ok:false}:new Error('offline'));

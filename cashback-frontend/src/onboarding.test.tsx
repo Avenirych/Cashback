@@ -19,7 +19,7 @@ const saved={...form,userId:user.id,savedAt:'2026-10-06T10:30:00Z'};
 function auth(current:unknown=user,loading=false){mockAuth.mockReturnValue({user:current,loading,token:null,isEmailVerificationPending:false});}
 function Location(){return <output data-testid="location">{useLocation().pathname}</output>}
 function State(){return <output data-testid="eligible">{String(useOnboarding().eligible)}</output>}
-function wrapper(children:React.ReactNode,path='/'){return <LanguageProvider><MemoryRouter initialEntries={[path]}>{children}<Location/></MemoryRouter></LanguageProvider>}
+function wrapper(children:React.ReactNode,path='/'){return <LanguageProvider><MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[path]}>{children}<Location/></MemoryRouter></LanguageProvider>}
 function gate(){return <Routes><Route element={<BonusGuard/>}><Route path="/participate" element={<p>Protected participation</p>}/></Route><Route path="/profile" element={<p>Profile required</p>}/><Route path="/register" element={<p>Registration required</p>}/><Route path="/verify-email" element={<p>Email required</p>}/></Routes>}
 function seed(data:unknown,enrolled:unknown={userId:user.id,enrolledAt:saved.savedAt}){localStorage.setItem(wiseKey,typeof data==='string'?data:JSON.stringify(data));localStorage.setItem(enrollmentKey,JSON.stringify(enrolled));}
 function fill(){for(const key of Object.keys(form) as (keyof typeof form)[])fireEvent.change(screen.getByLabelText(messages.en[key]),{target:{value:form[key]}});}

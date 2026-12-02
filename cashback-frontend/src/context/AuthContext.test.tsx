@@ -69,7 +69,7 @@ test("forum context actions retain stable identities across session updates", as
   expect([auth.registerForum, auth.logoutFromForum, auth.checkForumStatus]).toEqual(actions);
 });
 test("strict guard waits for saved membership restoration instead of redirecting early", async () => {
-  render(<AuthProvider><MemoryRouter initialEntries={["/protected"]}><Routes>
+  render(<AuthProvider><MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/protected"]}><Routes>
     <Route element={<ForumGuard />}><Route path="/protected" element={<p>Restored member content</p>} /></Route>
     <Route path="/forum/register" element={<p>Unexpected registration redirect</p>} />
   </Routes></MemoryRouter></AuthProvider>);

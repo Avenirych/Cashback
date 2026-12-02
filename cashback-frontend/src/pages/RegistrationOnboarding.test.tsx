@@ -9,7 +9,7 @@ test('terms and current fields create pending email verification, never program 
   const user={id:201,name:'New Buyer',email:'new@example.test',email_verified:false};
   const response={access_token:'mock-pending-session',user,verification_email_sent:true};
   global.fetch=jest.fn().mockResolvedValue({ok:true,text:async()=>JSON.stringify(response),json:async()=>response}) as typeof fetch;
-  render(<AuthProvider><MemoryRouter><Register lang="EN" onLangChange={()=>{}}/></MemoryRouter></AuthProvider>);
+  render(<AuthProvider><MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Register lang="EN" onLangChange={()=>{}}/></MemoryRouter></AuthProvider>);
   act(()=>{for(const [id,value] of [['firstName','New'],['lastName','Buyer'],['email',user.email],['phone','02079460123'],['password','Strong8!Buyer']])fireEvent.change(document.getElementById(id)!,{target:{value}});});
   expect(screen.getByRole('button',{name:'Register'})).toBeDisabled();
   for (const id of ['age-confirmed','terms','privacy-acknowledged']) fireEvent.click(document.getElementById(id)!);fireEvent.click(screen.getByRole('button',{name:'Register'}));

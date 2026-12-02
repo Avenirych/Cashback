@@ -9,7 +9,7 @@ jest.mock('../context/LanguageContext',()=>({useLang:()=>({lang:mockLang})}));
 jest.mock('../onboarding',()=>({useOnboarding:()=>({eligible:mockEligible})}));
 const OriginalImage=global.Image;let images:any[],frames:Map<number,FrameRequestCallback>,frameId:number;
 function Location(){return <p data-testid="location">{useLocation().pathname+useLocation().search}</p>}
-function view(){return render(<MemoryRouter><BonusAds/><Location/></MemoryRouter>)}
+function view(){return render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><BonusAds/><Location/></MemoryRouter>)}
 function ready(){act(()=>images.forEach(x=>x.onload?.()));}
 function tick(time:number){act(()=>{const work=[...frames.values()];frames.clear();work.forEach(fn=>fn(time));});}
 function session(){return within(screen.getByRole('region',{name:'Учтено бонусов в текущей сессии:'})).getAllByText('Учтено бонусов в текущей сессии:')[0].parentElement!;}

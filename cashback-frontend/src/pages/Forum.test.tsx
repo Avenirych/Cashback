@@ -36,7 +36,7 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 function guard(readOnly = false) {
-  return render(<MemoryRouter initialEntries={["/protected"]}><Routes>
+  return render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/protected"]}><Routes>
     <Route element={<ForumGuard readOnly={readOnly} />}><Route path="/protected" element={<p>Forum content</p>} /></Route>
     <Route path="/register" element={<p>Main registration</p>} />
     <Route path="/verify-email" element={<p>Verify email</p>} />
@@ -63,7 +63,7 @@ test("read-only banned notice survives cleared forum user after exit", () => {
 });
 
 function registration() {
-  return render(<MemoryRouter initialEntries={["/forum/register"]}><Routes>
+  return render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/forum/register"]}><Routes>
     <Route path="/forum/register" element={<ForumRegister />} />
     <Route path="/forum" element={<p>Redirected forum</p>} />
   </Routes></MemoryRouter>);
@@ -165,7 +165,7 @@ test("success waits for explicit continue-to-forum instead of a timer", async ()
 });
 
 test("public rules show the selected English document without duplicated languages or a legal compliance promise", () => {
-  render(<MemoryRouter><ForumRules /></MemoryRouter>);
+  render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><ForumRules /></MemoryRouter>);
   expect(screen.queryByText("English")).not.toBeInTheDocument();
   expect(screen.queryByText("Русский")).not.toBeInTheDocument();
   expect(screen.getByText(/Users assess the reliability of information themselves/)).toBeInTheDocument();
@@ -180,7 +180,7 @@ test("public rules show the selected English document without duplicated languag
 
 test("public rules use reconciled complete document without appending a second API document", () => {
   (fetch as jest.Mock).mockResolvedValue({ ok: true, json: async () => ({ en: "Published English rules", ru: "Опубликованные правила" }) });
-  render(<MemoryRouter><ForumRules /></MemoryRouter>);
+  render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><ForumRules /></MemoryRouter>);
   expect(screen.getAllByText(/Deleting a topic deletes the topic itself/)).toHaveLength(1);
   expect(screen.queryByText("Published English rules")).not.toBeInTheDocument();
   expect((fetch as jest.Mock).mock.calls.some(([url]) => /\/forum\/rules$/.test(String(url)))).toBe(false);
@@ -188,7 +188,7 @@ test("public rules use reconciled complete document without appending a second A
 
 test("lower-case language context renders Russian registration and deletion/ban warnings", () => {
   localStorage.setItem("lang", "RU");
-  render(<LanguageProvider><MemoryRouter><ForumRegister /></MemoryRouter></LanguageProvider>);
+  render(<LanguageProvider><MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><ForumRegister /></MemoryRouter></LanguageProvider>);
   expect(screen.getByText("Регистрация на форуме")).toBeInTheDocument();
   expect(screen.getByRole("checkbox", {name: /Я ознакомился/})).toHaveAccessibleName("Я ознакомился(-ась) с правилами форума и согласен(-на) их соблюдать");
   expect(screen.getByRole("checkbox", {name: /Я ознакомился/})).toBeRequired();
@@ -208,11 +208,11 @@ test("topics and posts are readable without exposing write UI", async () => {
       String(url).includes("/forum/posts") ? [{ id: 1, content: "Public message", created_at: "2026-02-01", author: profile }] :
       { id: 1, title: "Discussion", author: profile },
   }));
-  const { unmount } = render(<MemoryRouter><TopicsPage lang="EN" /></MemoryRouter>);
+  const { unmount } = render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><TopicsPage lang="EN" /></MemoryRouter>);
   await screen.findByText("Discussion");
   expect(screen.queryByRole("button", { name: /New topic/i })).not.toBeInTheDocument();
   unmount();
-  render(<MemoryRouter initialEntries={["/topic/1"]}><Routes><Route path="/topic/:id" element={<Topic lang="EN" />} /></Routes></MemoryRouter>);
+  render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/topic/1"]}><Routes><Route path="/topic/:id" element={<Topic lang="EN" />} /></Routes></MemoryRouter>);
   await screen.findByText("Public message");
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 });
@@ -222,14 +222,14 @@ test("read-only topic list and discussion requests authenticate with the current
     ok: true, json: async () => String(url).endsWith("/forum/topics") ? [{ id: 1, title: "Authenticated discussion", created_at: "2026-02-01", author: profile }] :
       String(url).includes("/forum/posts/") ? [] : { id: 1, title: "Authenticated discussion", author: profile },
   }));
-  const view = render(<MemoryRouter><TopicsPage lang="en" /></MemoryRouter>);
+  const view = render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><TopicsPage lang="en" /></MemoryRouter>);
   await screen.findByText("Authenticated discussion");
   expect(fetch).toHaveBeenCalledWith("http://localhost:3001/forum/topics", expect.objectContaining({
     headers: { Authorization: "Bearer " + auth.token },
     signal: expect.anything(),
   }));
   view.unmount();
-  render(<MemoryRouter initialEntries={["/forum/topics/1"]}><Routes>
+  render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/forum/topics/1"]}><Routes>
     <Route path="/forum/topics/:id" element={<Topic lang="en" />} />
   </Routes></MemoryRouter>);
   await screen.findByText("Authenticated discussion");
@@ -253,9 +253,9 @@ test("topic list token switches abort stale reads and clear old discussion data"
     }
     return { ok: true, json: async () => [{ id: 2, title: "New session discussion", created_at: "2026-02-01", author: profile }] };
   });
-  const view = render(<MemoryRouter><TopicsPage lang="en" /></MemoryRouter>);
+  const view = render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><TopicsPage lang="en" /></MemoryRouter>);
   auth.token = "new-session-token";
-  view.rerender(<MemoryRouter><TopicsPage lang="en" /></MemoryRouter>);
+  view.rerender(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><TopicsPage lang="en" /></MemoryRouter>);
   await screen.findByText("New session discussion");
   expect(oldSignal.aborted).toBe(true);
   await act(async () => { resolveOld({ ok: true, json: async () => [{ id: 1, title: "Old session discussion", created_at: "2026-02-01", author: profile }] }); });
@@ -270,7 +270,7 @@ test.each(["/forum", "/forum/topics", "/forum/topics/1", "/forum/topic/1", "/top
     ok: true, json: async () => String(url).endsWith("/search-index.json") ? [] : String(url).includes("/forum/topics") ? [{ id: 1, title: "Contract discussion", created_at: "2026-02-01", author: profile }] :
       String(url).includes("/forum/posts") ? [] : { id: 1, title: "Contract discussion", author: profile },
   }));
-  render(<LanguageProvider><MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter></LanguageProvider>);
+  render(<LanguageProvider><MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[path]}><AppRoutes /></MemoryRouter></LanguageProvider>);
   await screen.findByText("Contract discussion");
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 });
@@ -278,11 +278,11 @@ test.each(["/forum", "/forum/topics", "/forum/topics/1", "/forum/topic/1", "/top
 test("banned active membership never exposes topic creation or message inputs", async () => {
   auth.forumUser = { ...profile, banned: true }; auth.forumSessionActive = true;
   (fetch as jest.Mock).mockResolvedValue({ ok: true, json: async () => [] });
-  const { unmount } = render(<MemoryRouter><TopicsPage lang="en" /></MemoryRouter>);
+  const { unmount } = render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><TopicsPage lang="en" /></MemoryRouter>);
   await screen.findByText(/No topics/i);
   expect(screen.queryByRole("button", { name: /new topic/i })).not.toBeInTheDocument();
   unmount();
-  render(<MemoryRouter><Topic lang="en" /></MemoryRouter>);
+  render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Topic lang="en" /></MemoryRouter>);
   await screen.findByText(/No messages/i);
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 });
@@ -296,7 +296,7 @@ test("active forum header exit invokes only forum logout", async () => {
   });
 
   const view = render(
-    <MemoryRouter>
+    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <TopicsPage lang="en" />
     </MemoryRouter>
   );
@@ -314,7 +314,7 @@ test("active forum header exit invokes only forum logout", async () => {
   auth.forumSessionActive = false;
 
   view.rerender(
-    <MemoryRouter>
+    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <TopicsPage lang="en" />
     </MemoryRouter>
   );
@@ -345,7 +345,7 @@ test("optional avatar has an accessible preview and existing buyer fields remain
 
 test('forum registration prefill uses authenticated first/last identity and never renders phone',()=>{
  auth.user={...mainUser,firstName:'First',lastName:'Last',phone_e164:'+442079460123'};
- render(<MemoryRouter><ForumRegister/></MemoryRouter>);
+ render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><ForumRegister/></MemoryRouter>);
  expect(screen.getByLabelText('Name')).toHaveValue('First');
  expect(screen.getByLabelText('Last name')).toHaveValue('Last');
  expect(screen.getByLabelText('Last name')).toHaveAttribute('readonly');

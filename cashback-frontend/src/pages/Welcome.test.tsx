@@ -10,7 +10,7 @@ let mockLang='ru';
 jest.mock('../context/LanguageContext',()=>({useLang:()=>({lang:mockLang})}));
 jest.mock('../context/AuthContext',()=>({useAuth:()=>({token:null})}));
 function Location(){return <output data-testid="location">{useLocation().pathname}</output>}
-function mount(lang:string){mockLang=lang.toLowerCase();return render(<MemoryRouter><Welcome lang={lang}/><Location/></MemoryRouter>)}
+function mount(lang:string){mockLang=lang.toLowerCase();return render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Welcome lang={lang}/><Location/></MemoryRouter>)}
 beforeEach(()=>{delete process.env.REACT_APP_REVIEWS_MODE;delete process.env.REACT_APP_LOCAL_DEMO_REVIEWS;});
 
 test.each(['RU','EN','DE','FR'] as const)('%s has the complete common home structure and localised disclosures',lang=>{

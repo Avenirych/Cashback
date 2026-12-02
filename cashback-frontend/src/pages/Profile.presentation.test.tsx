@@ -30,7 +30,7 @@ beforeEach(()=>{
  }) as jest.Mock;
 });
 afterAll(()=>{for(const [k,v] of Object.entries({REACT_APP_DEMO_ONLY:oldDemo,REACT_APP_ACTIVITY_LIMITS:oldActivity})){if(v===undefined)delete process.env[k];else process.env[k]=v;}});
-function mount(){return render(<MemoryRouter><Profile/></MemoryRouter>);}
+function mount(){return render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Profile/></MemoryRouter>);}
 test.each(['ru','en','de','fr'] as const)('%s: exact section order, complete copy and genuine legacy balance without a currency claim',async lang=>{
  mockLang=lang;const c=copy[lang];const v=mount();await screen.findByRole('button',{name:copy[mockLang as keyof typeof copy].edit});
  expect(Array.from(v.container.querySelectorAll('main > section > h2'),e=>e.textContent)).toEqual([c.personal,c.security,c.marketing,c.partner,c.rewards,c.tax,c.deletion,c.demo]);
