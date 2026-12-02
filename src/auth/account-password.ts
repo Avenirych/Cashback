@@ -6,4 +6,7 @@ export async function hashAccountPassword(password:string){
  if(Buffer.byteLength(password,'utf8')>72)throw new BadRequestException('Password must not exceed 72 UTF-8 bytes');
  return bcrypt.hash(password,10);
 }
-export const verifyAccountPassword=(password:string,hash:string)=>bcrypt.compare(password,hash);
+/** Match the registration byte limit: bcrypt silently ignores bytes after 72. */
+export const verifyAccountPassword=(password:string,hash:string)=>
+ typeof password==='string' && Buffer.byteLength(password,'utf8')<=72
+  ? bcrypt.compare(password,hash) : Promise.resolve(false);

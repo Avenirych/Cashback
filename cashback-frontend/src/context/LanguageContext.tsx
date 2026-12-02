@@ -10,15 +10,23 @@ const LanguageContext = createContext<LanguageContextType>({
   setLang: () => {},
 });
 
+function language(value: string | null): string {
+  return (value || "en").toLowerCase();
+}
+
+function savedLanguage(): string {
+  try { return language(localStorage.getItem("lang")); }
+  catch { return "en"; }
+}
+
 export const LanguageProvider = ({ children }: { children: React.ReactNode }) => {
-  const [lang, setLangState] = useState<string>(
-    () => (localStorage.getItem("lang") || "en").toLowerCase()
-  );
+  const [lang, setLangState] = useState<string>(savedLanguage);
 
   const setLang = (newLang: string) => {
-    const normalized = newLang.toLowerCase();
+    const normalized = language(newLang);
     setLangState(normalized);
-    localStorage.setItem("lang", normalized);
+    try { localStorage.setItem("lang", normalized); }
+    catch { /* Storage denial must not prevent in-memory language changes. */ }
   };
 
   return (

@@ -22,6 +22,86 @@ function Probe() {
   </>;
 }
 function mount() { return render(<AuthProvider><Probe /></AuthProvider>); }
+
+function stallRequest(_input: RequestInfo, init?: RequestInit): Promise<Response> {
+  return new Promise((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+  });
+}
+
+afterEach(() => { jest.useRealTimers(); });
+
+test.each(['login', 'register'] as const)('%s aborts an unanswered request without retrying', async action => {
+  localStorage.clear();
+  jest.useFakeTimers();
+  (fetch as jest.Mock).mockImplementation(stallRequest);
+  mount();
+  let failure: unknown;
+  const pending = auth[action]({ email: 'timeout@example.invalid', password: 'Synthetic!123', name: 'Synthetic User' })
+    .catch(error => { failure = error; });
+  const signal = (fetch as jest.Mock).mock.calls[0][1]?.signal;
+  expect(signal).toBeDefined();
+  await act(async () => { jest.advanceTimersByTime(15000); await pending; });
+  expect(signal.aborted).toBe(true);
+  expect(failure).toBeDefined();
+  expect(auth.user).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+test('unanswered session restoration releases the loading screen but retains the saved token', async () => {
+  jest.useFakeTimers();
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    (fetch as jest.Mock).mockImplementation(stallRequest);
+    mount();
+    expect(auth.loading).toBe(true);
+    expect((fetch as jest.Mock).mock.calls[0][1]?.signal).toBeDefined();
+    await act(async () => { jest.advanceTimersByTime(15000); });
+    expect(auth.loading).toBe(false);
+    expect(auth.user).toBeNull();
+    expect(localStorage.getItem('cashback_token')).toBe('main-token');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  } finally { jest.restoreAllMocks(); }
+});
+
+test('unanswered forum status releases loading without clearing the main account', async () => {
+  jest.useFakeTimers();
+  (fetch as jest.Mock).mockImplementation((url, init) => String(url).endsWith('/auth/profile')
+    ? Promise.resolve(response(mainUser)) : stallRequest(url, init));
+  await act(async () => { mount(); });
+  expect(auth.forumLoading).toBe(true);
+  expect((fetch as jest.Mock).mock.calls[1][1]?.signal).toBeDefined();
+  await act(async () => { jest.advanceTimersByTime(15000); });
+  expect(auth.forumLoading).toBe(false);
+  expect(auth.forumSessionActive).toBe(false);
+  expect(auth.user?.id).toBe(mainUser.id);
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test.each(['registration', 'avatar'] as const)('unanswered forum %s releases loading without retrying', async step => {
+  if (step === 'registration') {
+    (fetch as jest.Mock).mockImplementation(async url => String(url).endsWith('/auth/profile')
+      ? response(mainUser) : response({ registered: false, forumUser: null }));
+  }
+  mount();
+  await waitFor(() => {
+    expect(auth.user?.id).toBe(mainUser.id);
+    expect(auth.loading).toBe(false);
+    expect(auth.forumLoading).toBe(false);
+  });
+  jest.useFakeTimers();
+  (fetch as jest.Mock).mockClear().mockImplementation(stallRequest);
+  const file = step === 'avatar' ? new File(['synthetic'], 'avatar.png', { type: 'image/png' }) : undefined;
+  let pending!: Promise<unknown>;
+  act(() => { pending = auth.registerForum('SyntheticMember', true, file).catch(error => error); });
+  expect((fetch as jest.Mock).mock.calls[0][1]?.signal).toBeDefined();
+  await act(async () => { jest.advanceTimersByTime(15000); expect(await pending).toBeInstanceOf(Error); });
+  expect(auth.forumLoading).toBe(false);
+  expect(auth.user?.id).toBe(mainUser.id);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect((fetch as jest.Mock).mock.calls[0][0]).toMatch(step === 'avatar' ? /\/forum\/avatar$/ : /\/forum\/register$/);
+});
+
 beforeEach(() => {
   localStorage.clear(); sessionStorage.clear();
   localStorage.setItem("cashback_token", "main-token");

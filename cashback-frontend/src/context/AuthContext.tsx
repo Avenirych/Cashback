@@ -231,7 +231,7 @@ export const AuthProvider = ({
       setForumLoading(true);
 
       try {
-        const response = await fetch(`${API_URL}/forum/status`, {
+        const response = await authFetch(`${API_URL}/forum/status`, {
           headers: {
             Authorization: `Bearer ${current.token}`,
           },
@@ -388,7 +388,7 @@ export const AuthProvider = ({
         let profile = forumProfile.current;
 
         if (!profile) {
-          const response = await fetch(
+          const response = await authFetch(
             `${API_URL}/forum/register`,
             {
               method: "POST",
@@ -435,7 +435,7 @@ export const AuthProvider = ({
           const body = new FormData();
           body.append("file", avatarFile);
 
-          const response = await fetch(`${API_URL}/forum/avatar`, {
+          const response = await authFetch(`${API_URL}/forum/avatar`, {
             method: "POST",
             headers: {
               Authorization: `Bearer ${current.token}`,
@@ -509,7 +509,7 @@ export const AuthProvider = ({
       }
 
       try {
-        const response = await fetch(`${API_URL}/auth/profile`, {
+        const response = await authFetch(`${API_URL}/auth/profile`, {
           headers: {
             Authorization: `Bearer ${savedToken}`,
           },
@@ -635,7 +635,7 @@ export const AuthProvider = ({
     const revision = ++authRevision.current;
     let response: Response;
     try {
-      response = await fetch(`${API_URL}/auth/login`, {
+      response = await authFetch(`${API_URL}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -661,7 +661,7 @@ export const AuthProvider = ({
     password: string;
   }): Promise<RegisterResult> => {
     const revision = ++authRevision.current;
-    const response = await fetch(`${API_URL}/auth/register`, {
+    const response = await authFetch(`${API_URL}/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),

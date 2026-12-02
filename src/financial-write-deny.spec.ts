@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { startGuardedHttpTestApp } from '../test/guarded-http-app';
 import { Controller, Post, Module } from '@nestjs/common';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
@@ -55,7 +56,7 @@ describe.each(['','/test-prefix'])('HTTP global deny with prefix %s',prefix=>{
    .overrideGuard(JwtAuthGuard).useValue({canActivate:()=>true}).compile();
   app=m.createNestApplication();if(prefix)app.setGlobalPrefix(prefix.slice(1));
   app.use((req:any,_res:any,next:any)=>{if(req.headers['x-test-role']!=='anonymous')req.user={id:1,role:req.headers['x-test-role']};next();});
-  await app.init();
+  await startGuardedHttpTestApp(app);
  });
  afterAll(async()=>{await app?.close()});
  test.each(modes)('all financial URLs deny anonymous/user/admin in config %#',async mode=>{
