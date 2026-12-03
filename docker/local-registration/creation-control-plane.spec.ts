@@ -1,4 +1,5 @@
 import { executeCreationControlPlane } from './creation-control-plane';
+import {resolve,join} from 'node:path';
 import { REGISTRATION_PHONE_EXPECTED as E, registrationSecurityDigest as hash } from './legacy-source/src/docker-phone-registration-target';
 
 // Explicit offline dependency mocks. No protected file, daemon, service, ledger or SQL IO.
@@ -22,7 +23,8 @@ jest.mock('./helper-creation',()=>({...jest.requireActual('./helper-creation'),v
 
 const h=(c:string)=>c.repeat(64);
 const clone=<T>(v:T):T=>JSON.parse(JSON.stringify(v));
-const invoke=()=>executeCreationControlPlane('post-start',['--creation-config','C:\\fixture\\creation.json','--production-config','C:\\fixture\\production.json','--creation-id','fixture-create'],'C:\\fixture\\repository');
+const fixtureRoot=resolve('fixture','repository');
+const invoke=()=>executeCreationControlPlane('post-start',['--creation-config',join(fixtureRoot,'creation.json'),'--production-config',join(fixtureRoot,'production.json'),'--creation-id','fixture-create'],fixtureRoot);
 beforeEach(()=>{
   jest.clearAllMocks();jest.spyOn(Date,'now').mockReturnValue(1000);mockOrder.splice(0);
   const peers=(['migration-executor','observer'] as const).map((service,i)=>({service,id:h(i?'2':'1'),name:`${E.project}-${service}-1`,image:`fixture.example.test/${service}@sha256:${h('3')}`,configurationSha256:h(i?'5':'4')}));
@@ -38,7 +40,7 @@ beforeEach(()=>{
   mockCreation={assertCredentials:jest.fn(async()=>{}),assertLedger:jest.fn(async()=>{}),readOwnerPolicy:jest.fn(async()=>clone(mockPolicy)),
     fencing:{readPayload:jest.fn(async()=>({scope:'registration-helper-creation',provider:plan.fencing.provider,fencingEpoch:'1',bindingSha256:plan.fencing.bindingSha256,identity:plan.identity,
       exclusive:true,continuous:true,uncontrolledEntrypoints:0,competingControllers:0,observedAt:1000,expiresAt:4000}))}};
-  mockProduction={topology:{peers:clone(peers),controlNetwork:clone(network)},dockerCli:'C:\\fixture\\docker.exe',assertUnchanged:jest.fn(async()=>{})};
+  mockProduction={topology:{peers:clone(peers),controlNetwork:clone(network)},dockerCli:join(fixtureRoot,'docker.exe'),assertUnchanged:jest.fn(async()=>{})};
   mockLedger.inspect.mockImplementation(async()=>clone(mockState));
   mockLedger.transaction.mockImplementation(async(work:any)=>work(mockState,(event:any)=>{mockOrder.push('durable-event');mockState.lastEvent=event;}));
   mockCollector.mockImplementation(async()=>{mockOrder.push('fresh-collector');return {status:'PASS',phase:'baseline',observedAt:1000};});
@@ -72,7 +74,7 @@ test('actual trusted collector refusal never writes admission or installs produc
 });
 test('Post-Start succeeds only after fresh collector and durable admission, while migration gates stay closed',async()=>{
   await expect(invoke()).resolves.toEqual({status:'SERVICE_ADMITTED',SERVICE_ADMITTED:true,APPLY_ELIGIBLE:false,PHONE_APPLY_CONCURRENCY_VERIFIED:false});
-  expect(mockCollector).toHaveBeenCalledWith('C:\\fixture\\repository',expect.any(Object),'post-start',expect.any(Object));
+  expect(mockCollector).toHaveBeenCalledWith(fixtureRoot,expect.any(Object),'post-start',expect.any(Object));
   expect(mockState.lastEvent).toMatchObject({kind:'creation-admitted',id:'fixture-create',reservation:h('a'),scope:mockState.creations['fixture-create'].scope});
   expect(mockOrder).toEqual(['fresh-collector','running-desired-spec','durable-event','install']);expect(mockInstall).toHaveBeenCalledWith(mockCap);
 });
