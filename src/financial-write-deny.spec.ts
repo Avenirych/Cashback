@@ -49,6 +49,8 @@ class FutureWriter { @Post() write(){throw Error('HANDLER_MUST_NOT_RUN');} }
 const calls=jest.fn(()=>{throw Error('SERVICE_MUST_NOT_RUN')});
 const fake={transferBonuses:calls,spendBonusesOnPurchase:calls,transfer:calls,addOperation:calls,requestWithdrawal:calls,approve:calls,reject:calls};
 const paths=['/api/bonus/transfer','/api/bonus/spend-on-purchase','/bonus-transfer','/balance/1','/withdrawal/1','/withdrawal/approve/1','/withdrawal/reject/1','/future-financial-alias'];
+const httpCases=modes.flatMap((mode,configuration)=>['anonymous','user','admin'].flatMap(role=>
+ paths.map(path=>({mode,configuration,role,path}))));
 describe.each(['','/test-prefix'])('HTTP global deny with prefix %s',prefix=>{
  let app:any;
  beforeAll(async()=>{
@@ -59,9 +61,9 @@ describe.each(['','/test-prefix'])('HTTP global deny with prefix %s',prefix=>{
   await startGuardedHttpTestApp(app);
  });
  afterAll(async()=>{await app?.close()});
- test.each(modes)('all financial URLs deny anonymous/user/admin in config %#',async mode=>{
+ test.each(httpCases)('$role $path denies in config $configuration',async({mode,role,path})=>{
   process.env={...previous,...mode};calls.mockClear();
-  for(const role of ['anonymous','user','admin'])for(const path of paths){const r=await request(app.getHttpServer()).post(prefix+path).set('x-test-role',role).send({amount:1});expect(r.status).toBe(403);expect(r.body.code).toBe('FINANCIAL_WRITES_DISABLED');}
+  const r=await request(app.getHttpServer()).post(prefix+path).set('x-test-role',role).send({amount:1});expect(r.status).toBe(403);expect(r.body.code).toBe('FINANCIAL_WRITES_DISABLED');
   expect(calls).not.toHaveBeenCalled();
  });
  test('classified nonfinancial mutation still executes',async()=>{const r=await request(app.getHttpServer()).post(prefix+'/nonfinancial-probe').send({});expect(r.status).toBe(201);expect(r.body).toEqual({ok:true});});

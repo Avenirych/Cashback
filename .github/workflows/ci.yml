@@ -31,6 +31,10 @@ jobs:
 
       - name: Run complete guarded backend source suite
         run: npm test -- --config docker/historical/jest.finance-full.json --runInBand --no-cache --detectOpenHandles
+      - name: Check backend security dependency contracts
+        env:
+          CASHBACK_DEPENDENCY_TEST_SCOPE: backend
+        run: npm run test:dependency-security
 
   frontend:
     runs-on: ubuntu-24.04
@@ -55,6 +59,10 @@ jobs:
 
       - name: Run complete frontend suite with handle detection
         run: npm test -- --watchAll=false --runInBand --no-cache --detectOpenHandles
+      - name: Check frontend security dependency contracts
+        env:
+          CASHBACK_DEPENDENCY_TEST_SCOPE: frontend
+        run: node --test ../test/dependency-security.test.cjs
 
   bonus-api:
     runs-on: ubuntu-24.04
@@ -74,6 +82,10 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: node --check server.mjs
       - run: npm test
+      - name: Check bonus API security dependency contracts
+        env:
+          CASHBACK_DEPENDENCY_TEST_SCOPE: bonus-api
+        run: node --test ../../test/dependency-security.test.cjs
 
   compose-config:
     runs-on: ubuntu-24.04

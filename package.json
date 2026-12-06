@@ -19,7 +19,8 @@
     "test:cov": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --coverage",
     "test:debug": "node --inspect-brk --experimental-vm-modules -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./test/jest-e2e.json",
-    "typecheck": "tsc --noEmit --incremental false"
+    "typecheck": "tsc --noEmit --incremental false",
+    "test:dependency-security": "node --test test/dependency-security.test.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
@@ -67,5 +68,10 @@
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
     "typescript": "^6.0.2"
+  },
+  "overrides": {
+    "@nestjs/platform-express": { "multer": "2.5.0" },
+    "@nestjs/mau": { "undici": "6.29.1" },
+    "external-editor": { "tmp": "0.2.7" }
   }
 }
