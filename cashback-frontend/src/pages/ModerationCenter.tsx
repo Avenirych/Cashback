@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useState} from 'react';
-import {Link,Navigate} from 'react-router-dom';
+import {Link,Navigate} from 'react-router';
 import {useAuth} from '../context/AuthContext';
 import {useLang} from '../context/LanguageContext';
 import {FORUM_API_URL} from '../forum';

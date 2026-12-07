@@ -1,7 +1,7 @@
 import React from 'react';
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {MemoryRouter, Route, Routes} from 'react-router-dom';
+import {MemoryRouter, Route, Routes} from 'react-router';
 import Login from './Login';
 import messages from '../content/loginMessages.json';
 import {passwordText} from '../passwordApi';
@@ -11,7 +11,7 @@ let mockPending=false;
 jest.mock('../context/AuthContext',()=>({useAuth:()=>({login:mockLogin,isEmailVerificationPending:mockPending})}));
 jest.mock('../components/MoneyTree',()=>()=>null);
 beforeEach(()=>{mockLogin=jest.fn().mockResolvedValue(undefined);mockPending=false;});
-function mount(lang='ru',path='/login'){return render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[path]}><Routes>
+function mount(lang='ru',path='/login'){return render(<MemoryRouter initialEntries={[path]}><Routes>
  <Route path='/login' element={<Login lang={lang} onLangChange={()=>{}}/>}/>
  <Route path='/' element={<p>Home destination</p>}/><Route path='/forum' element={<p>Forum destination</p>}/>
  <Route path='/forum/reviews/new' element={<p>Review destination</p>}/><Route path='/verify-email' element={<p>Verification destination</p>}/>

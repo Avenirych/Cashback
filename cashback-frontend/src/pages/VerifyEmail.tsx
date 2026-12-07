@@ -1,6 +1,6 @@
 import copy from "../content/verifyEmail.json";
 import React, { useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router";
 import { useAuth } from "../context/AuthContext";
 import {reviewIntent} from '../reviewReturn';
 import {reviewCopy} from '../components/ReviewsCarousel';

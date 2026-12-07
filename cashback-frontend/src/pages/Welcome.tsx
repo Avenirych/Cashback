@@ -1,6 +1,6 @@
 import React from "react";
 import Footer from "../components/Footer";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { translations } from "../i18n";
 import ReviewsCarousel, {reviewDisplayMode} from "../components/ReviewsCarousel";
 import './WelcomeHero.css';

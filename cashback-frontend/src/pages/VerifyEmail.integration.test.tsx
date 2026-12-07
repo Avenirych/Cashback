@@ -1,6 +1,6 @@
 import React from 'react';
 import {act, fireEvent, render, screen} from '@testing-library/react';
-import {MemoryRouter, Route, Routes} from 'react-router-dom';
+import {MemoryRouter, Route, Routes} from 'react-router';
 import {AuthProvider, useAuth} from '../context/AuthContext';
 import VerifyEmail from './VerifyEmail';
 import ProtectedGuard from '../components/ProtectedGuard';
@@ -16,7 +16,7 @@ function response(data: unknown, status = 200) {
 }
 function Probe() { auth = useAuth(); return <span data-testid="session">{auth.loading ? 'loading' : 'ready'}</span>; }
 function Page({show = true, url = link}: {show?: boolean; url?: string}) {
-  return <><Probe />{show && <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[url]}><VerifyEmail lang="ru" /></MemoryRouter>}</>;
+  return <><Probe />{show && <MemoryRouter initialEntries={[url]}><VerifyEmail lang="ru" /></MemoryRouter>}</>;
 }
 beforeEach(() => {
   localStorage.clear(); sessionStorage.clear();
@@ -121,7 +121,7 @@ test('concurrent provider calls share a single token request', async () => {
 });
 
 test('success button enters protected profile using refreshed auth state', async () => {
-  render(<AuthProvider><MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[link]}><Routes>
+  render(<AuthProvider><MemoryRouter initialEntries={[link]}><Routes>
     <Route path="/verify-email" element={<VerifyEmail lang="ru" />} />
     <Route element={<ProtectedGuard />}><Route path="/profile" element={<p>Protected profile reached</p>} /></Route>
   </Routes></MemoryRouter></AuthProvider>);

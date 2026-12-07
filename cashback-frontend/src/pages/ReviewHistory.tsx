@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {Link} from 'react-router-dom';
+import {Link} from 'react-router';
 import {useLang} from '../context/LanguageContext';
 import {FORUM_API_URL} from '../forum';
 import {demoReviewMessages} from '../content/demoReviewMessages';

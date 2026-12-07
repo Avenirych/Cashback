@@ -1,6 +1,6 @@
 import React from 'react';
 import {render,screen,within,fireEvent,waitFor} from '@testing-library/react';
-import {MemoryRouter,Routes,Route} from 'react-router-dom';
+import {MemoryRouter,Routes,Route} from 'react-router';
 import MyActivity from './MyActivity';
 import Header from '../components/Header';
 import ProtectedGuard from '../components/ProtectedGuard';
@@ -26,7 +26,7 @@ beforeEach(()=>{
  }) as jest.Mock;
 });
 afterAll(()=>{for(const [key,value] of Object.entries({REACT_APP_ACTIVITY_LIMITS:oldActivity,REACT_APP_DEMO_ONLY:oldDemo})){if(value===undefined)delete process.env[key];else process.env[key]=value;}});
-function mount(path='/my-activity'){return render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[path]}><Header/><Routes><Route element={<ProtectedGuard/>}><Route path="/my-activity" element={<MyActivity/>}/></Route><Route path="/register" element={<h1>Guest registration</h1>}/><Route path="/verify-email" element={<h1>Verify email</h1>}/></Routes></MemoryRouter>);}
+function mount(path='/my-activity'){return render(<MemoryRouter initialEntries={[path]}><Header/><Routes><Route element={<ProtectedGuard/>}><Route path="/my-activity" element={<MyActivity/>}/></Route><Route path="/register" element={<h1>Guest registration</h1>}/><Route path="/verify-email" element={<h1>Verify email</h1>}/></Routes></MemoryRouter>);}
 test.each(['ru','en','de','fr'] as const)('%s retains limits, explanations, separate appeal and existing navigation',async lang=>{
  mockLang=lang;const v=mount();const c=content[lang],p=profile[lang],t=activityCopy[lang];
  expect(await screen.findByRole('cell',{name:'12'})).toBeVisible();

@@ -1,13 +1,13 @@
 import React from 'react';
 import {render,screen,fireEvent,waitFor} from '@testing-library/react';
-import {MemoryRouter} from 'react-router-dom';
+import {MemoryRouter} from 'react-router';
 import {LanguageProvider} from '../context/LanguageContext';
 import ReviewsCarousel, {reviewDisplayMode} from './ReviewsCarousel';
 import messages from '../content/reviewMessages.json';
 jest.mock('../context/AuthContext',()=>({useAuth:()=>({token:null})}));
 const sample=(id:number,rating:number,status='published',demo=false)=>({id,caseId:id,title:'Review '+id,body:'Real experience '+id,rating,status,demo,author:{username:'Public alias '+id}});
 beforeEach(()=>{localStorage.clear();global.fetch=jest.fn().mockResolvedValue({ok:true,json:async()=>[]});});
-function mount(lang='en',mode:'demo'|'public'='public'){localStorage.setItem('lang',lang);return render(<LanguageProvider><MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><ReviewsCarousel mode={mode}/></MemoryRouter></LanguageProvider>);}
+function mount(lang='en',mode:'demo'|'public'='public'){localStorage.setItem('lang',lang);return render(<LanguageProvider><MemoryRouter><ReviewsCarousel mode={mode}/></MemoryRouter></LanguageProvider>);}
 test.each([undefined,'demo','true','PUBLIC','invalid'])('homepage mode %s is demo unless public is explicitly selected',value=>{expect(reviewDisplayMode(value)).toBe('demo');expect(reviewDisplayMode('public')).toBe('public');});
 test.each(['ru','en','de','fr'] as const)('%s demo has exactly ten explicitly fictional examples and no public submission link',lang=>{const v=mount(lang,'demo');expect(v.container.querySelectorAll('article')).toHaveLength(10);expect(screen.getAllByText(messages[lang].demo)).toHaveLength(11);expect(fetch).not.toHaveBeenCalled();expect(screen.queryByRole('link',{name:messages[lang].leave})).toBeNull();});
 test('public mode includes negative reviews but never pending or demo material',async()=>{(fetch as jest.Mock).mockResolvedValue({ok:true,json:async()=>[sample(1,1),sample(2,5),sample(3,5,'pending'),sample(4,5,'published',true)]});const v=mount();await screen.findByText('Real experience 1');expect(v.container.querySelectorAll('article')).toHaveLength(2);expect(screen.getByText('Real experience 2')).toBeVisible();expect(screen.queryByText('Real experience 3')).toBeNull();expect(screen.queryByText('Real experience 4')).toBeNull();expect(screen.queryByText(messages.en.demo)).toBeNull();});

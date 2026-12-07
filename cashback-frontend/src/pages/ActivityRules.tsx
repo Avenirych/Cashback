@@ -1,4 +1,4 @@
-import {Link} from 'react-router-dom';
+import {Link} from 'react-router';
 import content from '../content/activityRules.json';
 import Footer from '../components/Footer';
 import './ForumRules.css';

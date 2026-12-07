@@ -1,7 +1,7 @@
 import profileContent from "../content/profilePresentation.json";
 import React from "react";
 import { render, screen, waitFor, act, fireEvent } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 import Profile, { formatBalance, getMessages, messages } from "./Profile";
 import { useAuth } from "../context/AuthContext";
 import { LanguageProvider, useLang } from "../context/LanguageContext";
@@ -36,7 +36,7 @@ function renderProfile() {
   const view = render(
     <LanguageProvider>
       <LangGrabber />
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <Profile />
       </MemoryRouter>
     </LanguageProvider>
@@ -374,7 +374,7 @@ describe("Wise credentials and enrollment", () => {
 
     mockAuth({ user: { ...testUser, id: 2 } });
     view.rerender(
-      <LanguageProvider><MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Profile /></MemoryRouter></LanguageProvider>
+      <LanguageProvider><MemoryRouter><Profile /></MemoryRouter></LanguageProvider>
     );
     expect(screen.getByLabelText(messages.en.fullName)).toHaveValue("");
     expect(screen.getByRole("button", { name: messages.en.enroll })).toBeDisabled();
@@ -383,7 +383,7 @@ describe("Wise credentials and enrollment", () => {
 
     mockAuth({ user: testUser });
     view.rerender(
-      <LanguageProvider><MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Profile /></MemoryRouter></LanguageProvider>
+      <LanguageProvider><MemoryRouter><Profile /></MemoryRouter></LanguageProvider>
     );
     expect(screen.getByLabelText(messages.en.fullName)).toHaveValue(wiseData.fullName);
     expect(screen.getByRole("status")).toHaveTextContent(messages.en.enrolled);

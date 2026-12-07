@@ -1,6 +1,6 @@
 import profileContent from "../content/profilePresentation.json";
 import { BACKEND_URL, backendFetch } from "../backend";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import React, { useState, useEffect, useRef } from "react";
 import MarketingPreferencesModal from "./MarketingPreferencesModal";
 import { translations } from "../i18n";

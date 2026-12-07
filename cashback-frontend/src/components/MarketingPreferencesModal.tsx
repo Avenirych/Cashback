@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import React, { useState, useEffect, useRef } from "react";
 import { translations } from "../i18n";
 import type {

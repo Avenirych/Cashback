@@ -1,4 +1,4 @@
-import {Link} from 'react-router-dom';
+import {Link} from 'react-router';
 import {useLang} from '../context/LanguageContext';
 const copy={
  ru:['Демонстрационный режим','Регистрация, публикация отзывов и модерация пока закрыты. Они станут доступны после настройки владельца и защиты доступа.','На главную'],

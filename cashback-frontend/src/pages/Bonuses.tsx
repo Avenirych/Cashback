@@ -1,7 +1,7 @@
 import React from "react";
 import content from "../content/bonusPrograms.json";
 import "./Bonuses.css";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router";
 import { useLang } from "../context/LanguageContext";
 
 export default function Bonuses() {

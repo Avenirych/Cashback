@@ -1,12 +1,12 @@
 import React from 'react';
 import {createHash} from 'crypto';
 import {fireEvent,render,screen,within} from '@testing-library/react';
-import {MemoryRouter} from 'react-router-dom';
+import {MemoryRouter} from 'react-router';
 import PrivacyPolicy from './PrivacyPolicy';
 import content from '../content/privacyPolicy.json';
 jest.mock('../components/Footer',()=>()=>null);
 const codes=['ru','en','de','fr'] as const;
-function mount(lang:string){return render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><PrivacyPolicy lang={lang}/></MemoryRouter>);}
+function mount(lang:string){return render(<MemoryRouter><PrivacyPolicy lang={lang}/></MemoryRouter>);}
 test.each(codes)('%s: eighteen closed panels, exact complete contents, lists, nested headings and links',lang=>{
  const view=mount(lang);expect(screen.getByRole('heading',{name:content.title[lang]})).toBeInTheDocument();expect(screen.getByText(content.effectiveDate[lang])).toBeInTheDocument();
  const panels=view.container.querySelectorAll('details');expect(panels).toHaveLength(18);
@@ -36,5 +36,5 @@ test.each(['en','de','fr'] as const)('%s: all paragraphs, numeric values, contac
  expect(content.effectiveDate[lang]).toMatch(/30.*2026/);
 });
 test('Enter and Space keep panels independent, links do not toggle them, language change resets them',()=>{
- const view=mount('ru'),q=view.container.querySelectorAll('summary');q[0].focus();fireEvent.keyDown(q[0],{key:'Enter'});fireEvent.keyDown(q[1],{key:' '});expect(view.container.querySelectorAll('details[open]')).toHaveLength(2);expect(document.activeElement).toBe(q[0]);fireEvent.click(view.container.querySelector('a[href="mailto:privacy@cashbackplus.uk"]')!);expect(view.container.querySelectorAll('details[open]')).toHaveLength(2);fireEvent.keyDown(q[0],{key:' '});expect(view.container.querySelectorAll('details[open]')).toHaveLength(1);view.rerender(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><PrivacyPolicy lang="de"/></MemoryRouter>);expect(view.container.querySelectorAll('details[open]')).toHaveLength(0);
+ const view=mount('ru'),q=view.container.querySelectorAll('summary');q[0].focus();fireEvent.keyDown(q[0],{key:'Enter'});fireEvent.keyDown(q[1],{key:' '});expect(view.container.querySelectorAll('details[open]')).toHaveLength(2);expect(document.activeElement).toBe(q[0]);fireEvent.click(view.container.querySelector('a[href="mailto:privacy@cashbackplus.uk"]')!);expect(view.container.querySelectorAll('details[open]')).toHaveLength(2);fireEvent.keyDown(q[0],{key:' '});expect(view.container.querySelectorAll('details[open]')).toHaveLength(1);view.rerender(<MemoryRouter><PrivacyPolicy lang="de"/></MemoryRouter>);expect(view.container.querySelectorAll('details[open]')).toHaveLength(0);
 });

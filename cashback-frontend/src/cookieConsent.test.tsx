@@ -1,5 +1,5 @@
 import {render,act,waitFor,screen,fireEvent,within} from '@testing-library/react';
-import {MemoryRouter} from 'react-router-dom';
+import {MemoryRouter} from 'react-router';
 import {COOKIE_STORAGE_KEY,readCookieConsent,saveCookieConsent,subscribeCookieConsent} from './cookieConsent';
 import Analytics from './pages/Analytics';
 import CookieConsent from './components/CookieConsent';
@@ -30,7 +30,7 @@ test('storage errors fail closed',()=>{
  const spy=jest.spyOn(Storage.prototype,'setItem').mockImplementation(()=>{throw Error('blocked');});expect(saveCookieConsent({analytics:true,marketing:true})).toBe(false);expect(readCookieConsent()).toMatchObject({analytics:false,marketing:false,saved:false});spy.mockRestore();saveCookieConsent({analytics:false,marketing:false});
 });
 test('footer opens saved settings; Escape discards draft and returns focus; reject revokes',()=>{
- localStorage.setItem('lang','ru');saveCookieConsent({analytics:true,marketing:false});render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><LanguageProvider><CookieConsent/><Footer lang="ru"/></LanguageProvider></MemoryRouter>);
+ localStorage.setItem('lang','ru');saveCookieConsent({analytics:true,marketing:false});render(<MemoryRouter><LanguageProvider><CookieConsent/><Footer lang="ru"/></LanguageProvider></MemoryRouter>);
  const opener=within(screen.getByRole('contentinfo')).getByRole('button',{name:'Настройки cookie'});opener.focus();fireEvent.click(opener);
  let dialog=screen.getByRole('dialog');expect(within(dialog).getByRole('switch',{name:'Аналитические cookie'})).toBeChecked();
  fireEvent.click(within(dialog).getByRole('switch',{name:'Рекламные и партнёрские cookie'}));fireEvent.keyDown(dialog,{key:'Escape'});expect(readCookieConsent().marketing).toBe(false);expect(document.activeElement).toBe(opener);

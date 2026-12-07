@@ -1,6 +1,6 @@
 import React from 'react';
 import {render,screen} from '@testing-library/react';
-import {MemoryRouter,Route,Routes} from 'react-router-dom';
+import {MemoryRouter,Route,Routes} from 'react-router';
 import ResearchDirection from './ResearchDirection';
 import PartnerNotConnected from './PartnerNotConnected';
 import {directions,studies,getDirectionText,getResearchMessages} from '../researchData';
@@ -12,7 +12,7 @@ jest.mock('../context/LanguageContext',()=>({useLang:()=>({lang:mockLang})}));
 const cases=(['RU','EN','DE','FR'] as const).flatMap(lang=>directions.map((direction,index)=>({lang,direction,index})));
 test.each(cases)('$lang: $direction.id has localised copy, ten unchanged studies and partner links',({lang,direction,index})=>{
  mockLang=lang;const t=getResearchMessages(lang),text=getDirectionText(direction,lang);
- const v=render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/bonuses/research/'+direction.id]}><Routes><Route path="/bonuses/research/:directionId" element={<ResearchDirection/>}/></Routes></MemoryRouter>);
+ const v=render(<MemoryRouter initialEntries={['/bonuses/research/'+direction.id]}><Routes><Route path="/bonuses/research/:directionId" element={<ResearchDirection/>}/></Routes></MemoryRouter>);
  expect(screen.getByRole('heading',{level:1})).toHaveTextContent(catalogue[lang].cards[index].title.replace(/^\d+\)\s*/,''));
  [text.summary,text.goals,text.participants,text.conditions,t.bonusRange,t.rangeCaveat,t.rangeDemo,...t.demoParagraphs,...t.importantParagraphs,...t.roleParagraphs].forEach(value=>expect(screen.getByText(value)).toBeInTheDocument());
  expect(Array.from(v.container.querySelectorAll('dt'),e=>e.textContent)).toEqual([t.goals,t.participants,t.conditions,t.expected]);
@@ -52,7 +52,7 @@ test.each(cases)('$lang: $direction.id has localised copy, ten unchanged studies
 });
 test.each(['RU','EN','DE','FR'])('%s localises missing categories and the disconnected-partner message including alt text',lang=>{
  mockLang=lang;const t=getResearchMessages(lang);
- const v=render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/bonuses/research/unknown']}><Routes><Route path="/bonuses/research/:directionId" element={<ResearchDirection/>}/></Routes></MemoryRouter>);
+ const v=render(<MemoryRouter initialEntries={['/bonuses/research/unknown']}><Routes><Route path="/bonuses/research/:directionId" element={<ResearchDirection/>}/></Routes></MemoryRouter>);
  expect(screen.getByRole('heading')).toHaveTextContent(t.notFound);v.unmount();
  render(<PartnerNotConnected/>);expect(screen.getByText(t.partnerNotConnected)).toBeInTheDocument();
  expect(screen.getByRole('img')).toHaveAttribute('alt',t.partnerNotConnected);

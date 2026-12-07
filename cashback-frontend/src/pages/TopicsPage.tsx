@@ -1,7 +1,7 @@
 import {useFunctionalPermission,functionalStagingBuild} from '../components/FunctionalStagingGate';
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { useAuth } from "../context/AuthContext";
 import ForumHeader from "../components/ForumHeader";
 import ForumAuthor from "../components/ForumAuthor";

@@ -1,5 +1,5 @@
 import React from 'react';
-import {Link} from 'react-router-dom';
+import {Link} from 'react-router';
 import {useLang} from '../context/LanguageContext';
 import FAQ from './FAQ';
 import policy from '../content/cookiePolicy.json';

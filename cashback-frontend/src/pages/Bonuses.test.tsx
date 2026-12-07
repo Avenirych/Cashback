@@ -1,12 +1,12 @@
 import React from 'react';
 import {fireEvent,render,screen,within} from '@testing-library/react';
-import {MemoryRouter,Route,Routes} from 'react-router-dom';
+import {MemoryRouter,Route,Routes} from 'react-router';
 import Bonuses from './Bonuses';
 import copy from '../content/bonusPrograms.json';
 let mockLanguage='ru';
 jest.mock('../context/LanguageContext',()=>({useLang:()=>({lang:mockLanguage})}));
 const labels=Object.fromEntries(Object.entries(copy).map(([lang,t])=>[lang,[t.adsTitle,t.researchTitle]]));
-function mount(){return render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/bonuses']}><Routes>
+function mount(){return render(<MemoryRouter initialEntries={['/bonuses']}><Routes>
  <Route path='/bonuses' element={<Bonuses/>}/><Route path='/bonuses/ads' element={<p>Existing ads route</p>}/><Route path='/bonuses/research' element={<p>Existing research route</p>}/>
  </Routes></MemoryRouter>);}
 test.each(['ru','en','de','fr'] as const)('%s: complete copy, two original buttons, unchanged appearance and legal links',lang=>{

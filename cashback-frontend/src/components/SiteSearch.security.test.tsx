@@ -1,13 +1,13 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router';
 import SiteSearch from './SiteSearch';
 
 let mockLanguage='en';
 jest.mock('../context/LanguageContext',()=>({useLang:()=>({lang:mockLanguage})}));
 const documentPage={path:'/privacy',title:'Политика',titleEn:'Privacy',text:'retention marker <img src=x onerror=alert(1)>'};
 function Location(){return <span data-testid="location">{useLocation().pathname+useLocation().search}</span>;}
-function setup(query='privacy'){return render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/search?q='+encodeURIComponent(query)]}><SiteSearch resultsPage/><Location/></MemoryRouter>);}
+function setup(query='privacy'){return render(<MemoryRouter initialEntries={['/search?q='+encodeURIComponent(query)]}><SiteSearch resultsPage/><Location/></MemoryRouter>);}
 beforeEach(()=>{mockLanguage='en';global.fetch=jest.fn().mockResolvedValue({ok:true,json:async()=>[documentPage]});});
 
 test('indexed text remains text and result navigation stays internal',async()=>{
@@ -51,10 +51,10 @@ describe('functional staging search',()=>{
   let stagingSearch: typeof import('./SiteSearch').default;
 
   beforeAll(()=>{
-    const sharedRouter=jest.requireActual('react-router-dom');
+    const sharedRouter=jest.requireActual('react-router');
     jest.isolateModules(()=>{
       jest.doMock('react',()=>React);
-      jest.doMock('react-router-dom',()=>sharedRouter);
+      jest.doMock('react-router',()=>sharedRouter);
       jest.doMock('./FunctionalStagingGate',()=>({functionalStagingBuild:true}));
       stagingSearch=require('./SiteSearch').default;
     });
@@ -62,14 +62,14 @@ describe('functional staging search',()=>{
 
   afterAll(()=>{
     jest.dontMock('react');
-    jest.dontMock('react-router-dom');
+    jest.dontMock('react-router');
     jest.dontMock('./FunctionalStagingGate');
   });
 
   test('protected moderation is absent from fallback search',async()=>{
     (fetch as jest.Mock).mockResolvedValue({ok:true,json:async()=>[]});
     const Search=stagingSearch;
-    render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/search?q=moderation']}><Search resultsPage/></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/search?q=moderation']}><Search resultsPage/></MemoryRouter>);
     await waitFor(()=>expect(fetch).toHaveBeenCalled());
     expect(document.querySelector('a[href="/forum/moderation"]')).toBeNull();
   });
@@ -83,7 +83,7 @@ describe('functional staging search',()=>{
       ]
     });
     const Search=stagingSearch;
-    render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/search?q=stagingmarker']}><Search resultsPage/></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/search?q=stagingmarker']}><Search resultsPage/></MemoryRouter>);
     expect(await screen.findByRole('link',{name:/Public activity rules/})).toHaveAttribute('href','/activity-limits');
     expect(document.querySelector('a[href="/forum/moderation"]')).toBeNull();
     expect(screen.queryByRole('link',{name:/Protected moderation/})).toBeNull();

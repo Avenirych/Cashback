@@ -1,6 +1,6 @@
 import { LEGACY_BACKEND_URL } from '../backend';
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams } from "react-router";
 
 export default function ProductPage() {
   const { id } = useParams();

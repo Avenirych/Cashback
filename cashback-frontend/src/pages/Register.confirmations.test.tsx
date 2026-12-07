@@ -1,6 +1,6 @@
 import React from 'react';
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
-import {MemoryRouter} from 'react-router-dom';
+import {MemoryRouter} from 'react-router';
 import userEvent from '@testing-library/user-event';
 import Register from './Register';
 import {translations} from '../i18n';
@@ -15,7 +15,7 @@ beforeEach(() => {
   mockRegister = jest.fn().mockResolvedValue({verification_email_sent: true});
 });
 function mount(lang = 'RU') {
-  return render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Register lang={lang} onLangChange={() => {}} /></MemoryRouter>);
+  return render(<MemoryRouter><Register lang={lang} onLangChange={() => {}} /></MemoryRouter>);
 }
 function validFields() {
   for (const [id, value] of [['firstName','Demo'], ['lastName','Buyer'],

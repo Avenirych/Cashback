@@ -1,4 +1,4 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router";
 import { useContext, useState } from "react";
 import { ThemeContext } from "../theme/ThemeContext";
 import "./Menu.css";

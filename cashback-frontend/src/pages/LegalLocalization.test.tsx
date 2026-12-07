@@ -1,7 +1,7 @@
 import React from 'react';
 import {createHash} from 'crypto';
 import {render,screen,fireEvent} from '@testing-library/react';
-import {MemoryRouter} from 'react-router-dom';
+import {MemoryRouter} from 'react-router';
 import Terms from './TermsAndConditions';
 import Cookies from './CookiePolicy';
 import terms from '../content/termsPolicy.json';
@@ -12,7 +12,7 @@ jest.mock('../components/Footer',()=>()=>null);
 const codes=['ru','en','de','fr'] as const;
 for(const [name,Component,data] of [['Terms',Terms,terms],['Cookies',Cookies,cookies]] as const){
  test.each(codes)(`${name} renders the complete %s document without language fallback`,lang=>{
-  mockLang=lang;const view=render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Component/></MemoryRouter>);
+  mockLang=lang;const view=render(<MemoryRouter><Component/></MemoryRouter>);
   const questions=view.container.querySelectorAll<HTMLButtonElement>('button[aria-controls]');expect(questions).toHaveLength(11);
   data.rules[lang].forEach((section,index)=>{const question=questions[index],answer=document.getElementById(question.getAttribute('aria-controls')!)!;expect(question).toHaveTextContent(section.title);expect(question).toHaveAttribute('aria-expanded','false');fireEvent.click(question);expect(question).toHaveAttribute('aria-expanded','true');
    const expected=section.blocks.flatMap((b:any)=>b.items||[b.text]).map((s:string)=>s.replace(/\*\*/g,''));expect(Array.from(answer.querySelectorAll('p,h3,li')).map(n=>n.textContent)).toEqual(expected);

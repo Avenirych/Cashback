@@ -1,6 +1,6 @@
 import React from "react";
 import {activityText} from './ActivityLimits';
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { translations } from "../i18n";
 import {openCookieSettings} from '../cookieConsent';
 import {cookieMessages} from '../content/cookieMessages';

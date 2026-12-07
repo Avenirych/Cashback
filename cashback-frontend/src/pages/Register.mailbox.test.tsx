@@ -1,6 +1,6 @@
 import React from 'react';
 import {fireEvent,render,screen,waitFor} from '@testing-library/react';
-import {MemoryRouter} from 'react-router-dom';
+import {MemoryRouter} from 'react-router';
 import Register from './Register';
 let mockLocal=false;
 const mockCheck=jest.fn();
@@ -16,7 +16,7 @@ beforeEach(()=>{
  localStorage.clear();sessionStorage.clear();mockLocal=false;mockCheck.mockResolvedValue(false);
  sessionStorage.setItem('cashback_pending_verification',JSON.stringify({email:'fixture@example.test',verification_email_sent:true}));
 });
-function mount(lang:string){return render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Register lang={lang} onLangChange={()=>{}}/></MemoryRouter>);}
+function mount(lang:string){return render(<MemoryRouter><Register lang={lang} onLangChange={()=>{}}/></MemoryRouter>);}
 test.each(Object.keys(labels))('development %s opens the mailbox in a separate protected tab',lang=>{
  mockLocal=true;mount(lang);
  const [mail,status]=labels[lang as keyof typeof labels];

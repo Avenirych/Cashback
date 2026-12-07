@@ -1,7 +1,7 @@
 import React from 'react';
 import {createHash} from 'crypto';
 import {fireEvent,render,screen,within} from '@testing-library/react';
-import {MemoryRouter} from 'react-router-dom';
+import {MemoryRouter} from 'react-router';
 import {LanguageProvider} from '../context/LanguageContext';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import ForumRules,{forumRules,rulesLabels} from './ForumRules';
@@ -11,7 +11,7 @@ import content from '../content/forumRules.json';
 jest.mock('../context/AuthContext',()=>({useAuth:jest.fn()}));
 const codes=['ru','en','de','fr'] as const;
 beforeEach(()=>{localStorage.clear();(useAuth as jest.Mock).mockReturnValue({user:{id:1,email:'buyer@example.invalid',name:'Buyer',email_verified:true},forumLoading:false,registerForum:jest.fn(),checkForumStatus:jest.fn()});global.fetch=jest.fn();});
-function mount(lang:string,registration=false){localStorage.setItem('lang',lang);return render(<LanguageProvider><MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><LanguageSwitcher/>{registration?<ForumRegister/>:<ForumRules/>}</MemoryRouter></LanguageProvider>);}
+function mount(lang:string,registration=false){localStorage.setItem('lang',lang);return render(<LanguageProvider><MemoryRouter><LanguageSwitcher/>{registration?<ForumRegister/>:<ForumRules/>}</MemoryRouter></LanguageProvider>);}
 function verify(container:HTMLElement,code:typeof codes[number]){
  const panels=container.querySelectorAll('details');expect(panels).toHaveLength(20);
  panels.forEach((panel,i)=>{const [heading,body]=forumRules[code][i],summary=within(panel).getByRole('button');

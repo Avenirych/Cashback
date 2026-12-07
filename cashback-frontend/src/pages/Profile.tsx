@@ -1,6 +1,6 @@
 import { BACKEND_URL } from "../backend";
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { useAuth } from "../context/AuthContext";
 import { useLang } from "../context/LanguageContext";
 import {

@@ -1,5 +1,5 @@
 import {canReadBonusSnapshot,localBonusReadOnly} from '../bonusReadOnly';
-import {Link} from "react-router-dom";
+import {Link} from "react-router";
 import {useAuth} from "../context/AuthContext";
 import {useBonuses} from "../context/BonusesContext";
 import type {BonusItem} from "../bonus.types";

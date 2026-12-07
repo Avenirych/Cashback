@@ -1,6 +1,6 @@
 import {createPortal} from 'react-dom';
 import {useEffect,useState} from 'react';
-import {Link} from 'react-router-dom';
+import {Link} from 'react-router';
 import {BACKEND_URL} from '../backend';
 import './ActivityLimits.css';
 export const activityCopy={

@@ -2,7 +2,7 @@ import "./App.css";
 import { lazy, Suspense } from "react";
 import { PageLoading, RouteErrorBoundary } from "./components/RouteFeedback";
 import ActivityRules from './pages/ActivityRules';
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router";
 import ProductOffers from "./pages/ProductOffers";
 import { BonusesProvider } from "./context/BonusesContext";
 import { AuthProvider } from "./context/AuthContext";
@@ -174,7 +174,7 @@ export function AppRoutes() {
 
 export default function App() {
   return (
-    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <BrowserRouter>
       <LanguageProvider>
         <AuthProvider>
           <BonusesProvider><AppRoutes /></BonusesProvider>

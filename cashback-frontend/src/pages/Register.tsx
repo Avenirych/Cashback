@@ -3,7 +3,7 @@ import {
   Link,
   useLocation,
   useNavigate,
-} from "react-router-dom";
+} from "react-router";
 import { useAuth } from "../context/AuthContext";
 import type { RegisterResult } from "../context/AuthContext";
 import PhoneInput from "../components/PhoneInput";

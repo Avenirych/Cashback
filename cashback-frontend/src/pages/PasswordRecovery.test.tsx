@@ -3,7 +3,7 @@ import {render,screen,fireEvent,waitFor} from '@testing-library/react';
 import {PasswordFailure,passwordRequest,passwordText} from '../passwordApi';
 import PasswordRecovery from './PasswordRecovery';
 const mockNavigate=jest.fn(),mockClear=jest.fn();let mockLang='en';let mockCapability:string|null=null;
-jest.mock('react-router-dom',()=>({...jest.requireActual('react-router-dom'),useNavigate:()=>mockNavigate,Link:({children}:any)=><span>{children}</span>}));
+jest.mock('react-router',()=>({...jest.requireActual('react-router'),useNavigate:()=>mockNavigate,Link:({children}:any)=><span>{children}</span>}));
 jest.mock('../context/AuthContext',()=>({useAuth:()=>({token:'synthetic-session',clearSessionAfterPasswordChange:mockClear})}));
 jest.mock('../context/LanguageContext',()=>({useLang:()=>({lang:mockLang})}));
 jest.mock('../passwordRecoveryToken',()=>({captureRecoveryToken:()=>mockCapability,clearRecoveryToken:()=>{mockCapability=null;}}));
