@@ -47,7 +47,13 @@ function request(port,url,body=Buffer.alloc(0),headers={}){
   });
 }
 
-test(scope+': compressed JSON and trailing compressed bytes do not kill the server',options,async t=>{
+if(scope==='frontend')test('frontend: retired CRA request parsers have no compressed-body entry point',options,()=>{
+  const lock=dep('./package-lock.json');
+  for(const name of ['react-scripts','webpack-dev-server','webpack-dev-middleware','express','body-parser']){
+    assert(!Object.keys(lock.packages).some(p=>p.endsWith('/node_modules/'+name)||p==='node_modules/'+name),name+' must remain absent');
+  }
+});
+else test(scope+': compressed JSON and trailing compressed bytes do not kill the server',options,async t=>{
   const express=dep('express'),parser=dep('body-parser'),app=express();
   app.use(parser.json({limit:'1kb'}));
   app.post('/fixture',(req,res)=>res.json({echo:req.body}));
@@ -142,43 +148,42 @@ if(scope==='backend'){
   });
 }
 
-if(scope==='frontend')test('frontend: PostCSS config resolves its compatible YAML peer',options,()=>{
-  const tailwind=createRequire(dep.resolve('tailwindcss'));
-  const loader=createRequire(tailwind.resolve('postcss-load-config'));
-  const yaml=loader('yaml');
-  assert.deepEqual(yaml.parse('plugins:\n  synthetic: true\n'),{plugins:{synthetic:true}});
-  assert.equal(typeof yaml.parseDocument,'function');
+// These three former CRA adapter contracts now prove that their old entry
+// points are absent and qualify the replacement configuration/data boundaries.
+function removedFrontendChains(names){
+ const lock=dep('./package-lock.json');
+ for(const name of names)assert(!Object.keys(lock.packages).some(p=>p==='node_modules/'+name||p.endsWith('/node_modules/'+name)),name+' must remain absent');
+}
+if(scope==='frontend')test('frontend: Vite replaces the retired Tailwind/PostCSS config loader',options,async()=>{
+ removedFrontendChains(['tailwindcss','postcss-load-config']);
+ const {pathToFileURL}=require('node:url');
+ const config=(await import(pathToFileURL(path.join(base,'vite.config.mjs')).href)).default({command:'build',mode:'production'});
+ assert.equal(config.build.outDir,'build');assert.equal(config.server.strictPort,true);
+ assert.notEqual(config.server.allowedHosts,true);assert.deepEqual(config.envPrefix,[]);
+ assert.equal(config.define['process.env.NODE_ENV'],'"production"');
 });
-
-if(scope==='frontend')test('frontend: serializer preserves worker option ABI and rejects code injection',options,()=>{
-  for(const parent of ['css-minimizer-webpack-plugin','rollup-plugin-terser']){
-    const serialize=createRequire(dep.resolve(parent))('serialize-javascript');
-    const value={date:new Date('2026-01-01T00:00:00Z'),pattern:/^fixture/i,callback:function fixture(n){return n+1;}};
-    const restored=vm.runInNewContext('('+serialize(value)+')',{}, {timeout:1000});
-    assert.equal(restored.date.toISOString(),value.date.toISOString());
-    assert(restored.pattern.test('FIXTURE'));assert.equal(restored.callback(1),2);
-    const marker='" + syntheticCodeInjection() + "';
-    const regexp=Object.create(RegExp.prototype);
-    Object.defineProperties(regexp,{source:{value:'x'},flags:{value:marker}});
-    const date=new Date('2026-01-01T00:00:00Z');date.toISOString=()=>marker;
-    let executed=false;
-    try{vm.runInNewContext('('+serialize({regexp})+')',{syntheticCodeInjection:()=>{executed=true;return '';}},{timeout:1000});}
-    catch(error){assert.equal(error.name,'SyntaxError');}
-    assert.equal(executed,false);
-    assert.throws(()=>serialize({date}),{name:'TypeError',message:'Invalid Date ISO string'});
-  }
+if(scope==='frontend')test('frontend: public serialization replaces retired worker serializers without injection',options,()=>{
+ removedFrontendChains(['css-minimizer-webpack-plugin','rollup-plugin-terser','serialize-javascript']);
+ const {publicEnvironment}=dep('./scripts/public-environment.cjs');
+ const marker='" + syntheticCodeInjection() + "';
+ const publicValues=publicEnvironment({REACT_APP_API_BASE:marker,VITE_SECRET:'SYNTHETIC_SECRET'},'production');
+ let executed=false;
+ const restored=vm.runInNewContext('('+JSON.stringify(publicValues)+')',{syntheticCodeInjection:()=>{executed=true;}},{timeout:1000});
+ assert.equal(restored.REACT_APP_API_BASE,marker);assert.equal(executed,false);
+ assert.equal(restored.VITE_SECRET,undefined);assert.equal(Object.keys(restored).length,2);
 });
-
-if(scope==='frontend')test('frontend: patched SockJS/Faye driver preserves modern WebSocket echo',options,async t=>{
-  const sockjs=dep('sockjs'),WebSocket=dep('ws'),echo=sockjs.createServer({log:()=>{}});
-  echo.on('connection',connection=>connection.on('data',data=>connection.write(data)));
-  const port=await listener(t,(_req,res)=>{res.statusCode=404;res.end();},server=>echo.installHandlers(server,{prefix:'/fixture'}));
-  const client=new WebSocket('ws://127.0.0.1:'+port+'/fixture/websocket',{perMessageDeflate:false,handshakeTimeout:2000});
-  try{
-    await once(client,'open');
-    const message=once(client,'message',{signal:AbortSignal.timeout(2000)});
-    client.send('synthetic echo Ω');
-    assert.equal((await message)[0].toString(),'synthetic echo Ω');
-    const closed=once(client,'close',{signal:AbortSignal.timeout(2000)});client.close(1000);await closed;
-  }finally{client.terminate();}
+if(scope==='frontend')test('frontend: modern WebSocket echo works without retired SockJS/Faye drivers',options,async t=>{
+ removedFrontendChains(['sockjs','faye-websocket','websocket-driver']);
+ const WebSocket=dep('ws');
+ const port=await listener(t,(_req,res)=>{res.statusCode=404;res.end();},server=>{
+   const echo=new WebSocket.Server({server,path:'/fixture'});
+   echo.on('connection',connection=>connection.on('message',data=>connection.send(data)));
+   t.after(()=>echo.close());
+ });
+ const client=new WebSocket('ws://127.0.0.1:'+port+'/fixture',{perMessageDeflate:false,handshakeTimeout:2000});
+ try{
+  await once(client,'open');const message=once(client,'message',{signal:AbortSignal.timeout(2000)});
+  client.send('synthetic echo Ω');assert.equal((await message)[0].toString(),'synthetic echo Ω');
+  const closed=once(client,'close',{signal:AbortSignal.timeout(2000)});client.close(1000);await closed;
+ }finally{client.terminate();}
 });

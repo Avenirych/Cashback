@@ -5,7 +5,8 @@ const path = require('node:path');
 const {spawn} = require('node:child_process');
 const fs = require('node:fs');
 const frontend = path.resolve(__dirname, '../cashback-frontend');
-const entry = path.join(frontend, 'node_modules/react-scripts/bin/react-scripts.js');
+const entry = path.join(frontend, 'scripts/vite.cjs');
+const runtimeEntry = path.join(frontend, 'node_modules/vite/bin/vite.js');
 const URL = 'http://localhost:3003/';
 const IDENTITY = 'cashback-local-demo-v1';
 function selectedPort(env) {
@@ -42,9 +43,11 @@ async function identify(read = readLocal) {
     const marker = await read('/cashback-demo.json');
     if (marker.status !== 200 || JSON.parse(marker.body).application !== IDENTITY) return false;
     const html = await read('/');
-    if (html.status !== 200 || !html.body.includes('id="root"') || !html.body.includes('/static/js/bundle.js')) return false;
-    const bundle = await read('/static/js/bundle.js');
-    return bundle.status === 200 && bundle.body.includes('const BACKEND_URL = ("http://127.0.0.1:3005"') && bundle.body.includes('Smart shopping with Cashback+');
+    if (html.status !== 200 || !html.body.includes('id="root"') || !html.body.includes('/src/index.tsx') || !html.body.includes('/@vite/client')) return false;
+    const entry = await read('/src/index.tsx');
+    if (entry.status !== 200 || !entry.body.includes('passwordRecoveryToken') || !entry.body.includes('StrictMode')) return false;
+    const backend = await read('/src/backend.ts');
+    return backend.status === 200 && backend.body.includes('BACKEND_URL') && backend.body.includes('"http://127.0.0.1:3005"');
   } catch {return false;}
 }
 function openBrowser(url, spawnProcess = spawn, platform = process.platform) {
@@ -66,9 +69,9 @@ async function main({env = process.env, probe = checkPort, spawnProcess = spawn,
     if (!await inspectExisting()) throw new Error('Port 3003 is occupied by an unidentified or incompatible service. Nothing was started or stopped.');
     log(`Cashback+ is already running: ${URL}`); await open(URL); return null;
   }
-  if (!exists(entry)) throw new Error('Frontend dependencies are missing. No packages were installed.');
+  if (!exists(entry) || !exists(runtimeEntry)) throw new Error('Frontend dependencies are missing. No packages were installed.');
   log(`Starting Cashback+ at ${URL}`);
-  const child = spawnProcess(process.execPath, [entry, 'start'], {cwd: frontend, stdio: 'inherit',
+  const child = spawnProcess(process.execPath, [entry, 'serve'], {cwd: frontend, stdio: 'inherit',
     env: {...env, HOST: 'localhost', PORT: '3003', CI: 'true', HTTPS: 'false', PUBLIC_URL: '', BROWSER: 'none', REACT_APP_REGISTRATION_ISOLATED: 'true', REACT_APP_API_BASE: 'http://127.0.0.1:3005'}});
   let failed = false;
   child.once('error', () => {failed = true; report('Could not start the Cashback+ frontend.'); setExitCode(1);});

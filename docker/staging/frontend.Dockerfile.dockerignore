@@ -4,6 +4,9 @@
 !cashback-frontend/package.json
 !cashback-frontend/package-lock.json
 !cashback-frontend/tsconfig.json
+!cashback-frontend/index.html
+!cashback-frontend/vite.config.mjs
+!cashback-frontend/jest.config.cjs
 !cashback-frontend/public/
 !cashback-frontend/public/**
 !cashback-frontend/src/
@@ -14,6 +17,7 @@
 !docker/staging/
 !docker/staging/frontend.Dockerfile
 !docker/staging/check-bundle.cjs
+!docker/staging/bundle-context-pins.json
 !docker/staging/nginx.conf
 !docker/staging/security-headers.conf
 !docker/staging/frontend-entry.sh

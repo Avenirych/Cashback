@@ -5,6 +5,10 @@ import {AuthProvider, useAuth} from '../context/AuthContext';
 import VerifyEmail from './VerifyEmail';
 import ProtectedGuard from '../components/ProtectedGuard';
 
+// Fetch mocks accept both DOM and Node's declared overload inputs.
+type FetchInput = RequestInfo | URL | Parameters<typeof fetch>[0];
+type FetchInit = RequestInit | Parameters<typeof fetch>[1];
+
 const link = '/verify-email?token=' + 'a'.repeat(64);
 const account = {id: 42, name: 'Buyer', email: 'buyer@example.invalid', email_verified: false};
 let auth: ReturnType<typeof useAuth>;
@@ -22,7 +26,7 @@ beforeEach(() => {
   localStorage.clear(); sessionStorage.clear();
   sessionStorage.setItem('cashback_pending_auth', 'synthetic-pending-session');
   verified = false; mode = 'ok'; requests = 0;
-  global.fetch = jest.fn(async (url, init) => {
+  global.fetch = jest.fn(async (url: FetchInput, init?: FetchInit) => {
     if (String(url).includes('/auth/verify-email?')) {
       requests++;
       if (mode === 'offline') throw new TypeError('Network unavailable');
@@ -77,7 +81,7 @@ test('status cannot recover using a different account', async () => {
   await screen.findByText('ready');
   await expect(auth.checkVerification(account.id + 1)).rejects.toThrow('Session changed');
   const original = fetch as jest.Mock;
-  global.fetch = jest.fn((url, init) => String(url).endsWith('/auth/profile')
+  global.fetch = jest.fn((url: FetchInput, init?: FetchInit) => String(url).endsWith('/auth/profile')
     ? Promise.resolve(response({...account, id: account.id + 1, email_verified: true})) : original(url, init));
   await expect(auth.checkVerification(account.id)).rejects.toThrow('Invalid account status response');
   expect(auth.user?.email_verified).toBe(false);
@@ -97,7 +101,7 @@ test('page remount during an in-flight verification does not send a second reque
   const original = fetch as jest.Mock;
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
-  global.fetch = jest.fn(async (url, init) => {
+  global.fetch = jest.fn(async (url: FetchInput, init?: FetchInit) => {
     const result = await original(url, init);
     if (String(url).includes('/auth/verify-email?')) await gate;
     return result;
@@ -133,7 +137,7 @@ test('logout during verification cannot restore a stale session', async () => {
   const original = fetch as jest.Mock;
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
-  global.fetch = jest.fn(async (url, init) => {
+  global.fetch = jest.fn(async (url: FetchInput, init?: FetchInit) => {
     const result = await original(url, init);
     if (String(url).includes('/auth/verify-email?')) await gate;
     return result;
@@ -165,7 +169,7 @@ test('status lookup failure after lost response fails closed', async () => {
   mode = 'lost';
   const original = fetch as jest.Mock;
   let profiles = 0;
-  global.fetch = jest.fn((url, init) => {
+  global.fetch = jest.fn((url: FetchInput, init?: FetchInit) => {
     if (String(url).endsWith('/auth/profile') && ++profiles > 1) return Promise.resolve(response({}, 503));
     return original(url, init);
   });

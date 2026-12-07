@@ -7,43 +7,23 @@
     "@emotion/styled": "^11.14.1",
     "@mui/icons-material": "^9.4.0",
     "@mui/material": "^9.4.0",
-    "@testing-library/dom": "^10.4.2",
-    "@testing-library/jest-dom": "^6.9.1",
-    "@testing-library/react": "^16.3.3",
-    "@testing-library/user-event": "^13.5.0",
-    "@types/jest": "^27.5.2",
-    "@types/node": "^16.18.126",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
     "libphonenumber-js": "1.13.15",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-router": "7.18.7",
-    "react-scripts": "5.0.1",
-    "typescript": "^4.9.5",
     "web-vitals": "^2.1.4"
   },
-  "overrides": {
-    "websocket-driver": "0.8.3",
-    "jsonpath": {
-      "underscore": "1.13.8"
-    },
-    "serialize-javascript": "7.1.3"
-  },
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "react-scripts test",
-    "eject": "react-scripts eject",
+    "start": "node scripts/vite.cjs serve",
+    "build": "node scripts/vite.cjs build",
+    "test": "node scripts/test.cjs",
     "prebuild": "node scripts/build-search-index.mjs",
     "prestart": "node scripts/build-search-index.mjs",
-    "typecheck": "tsc --noEmit --incremental false"
+    "typecheck": "tsc --noEmit --incremental false",
+    "lint": "node scripts/lint.cjs"
   },
   "eslintConfig": {
-    "extends": [
-      "react-app",
-      "react-app/jest"
-    ]
+    "extends": ["react-app", "react-app/jest"]
   },
   "browserslist": {
     "production": [
@@ -58,6 +38,29 @@
     ]
   },
   "devDependencies": {
-    "yaml": "2.9.1"
+    "@babel/core": "7.29.17",
+    "@babel/preset-env": "7.29.17",
+    "@babel/preset-react": "7.29.17",
+    "@babel/preset-typescript": "7.29.17",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^13.5.0",
+    "@types/jest": "^27.5.2",
+    "@types/node": "18.19.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "4.4.1",
+    "babel-jest": "27.5.1",
+    "browserslist": "4.29.2",
+    "eslint": "8.57.1",
+    "eslint-config-react-app": "7.0.1",
+    "http-proxy-middleware": "2.0.12",
+    "identity-obj-proxy": "3.0.0",
+    "jest": "27.5.1",
+    "jest-environment-jsdom": "27.5.1",
+    "typescript": "^4.9.5",
+    "vite": "6.4.6",
+    "whatwg-fetch": "3.6.20"
   }
 }

@@ -53,12 +53,35 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: cashback-frontend/package-lock.json
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --include=dev --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run build
 
       - name: Run complete frontend suite with handle detection
         run: npm test -- --watchAll=false --runInBand --no-cache --detectOpenHandles
+      - name: Check frontend launcher without starting services
+        run: node --test --test-concurrency=1 ../scripts/start-frontend.test.cjs ../scripts/browser-qualification-budget.test.cjs scripts/lint.test.cjs scripts/dev-file-policy.test.cjs
+      - name: Build and qualify closed staging bundles
+        env:
+          BUILD_PATH: ${{ runner.temp }}/cashback-staging
+          B02_TEST_TEMP: ${{ runner.temp }}
+          STAGING_BUNDLE_TEST_FIXTURE: ${{ runner.temp }}/cashback-staging
+          REACT_APP_STAGING: 'true'
+          REACT_APP_STAGING_WORKFLOWS: disabled
+          REACT_APP_API_BASE: /api
+          REACT_APP_DEMO_ONLY: 'true'
+          REACT_APP_ACTIVITY_LIMITS: 'true'
+          REACT_APP_REGISTRATION_ISOLATED: 'true'
+          REACT_APP_BONUS_READ_ONLY: 'false'
+          REACT_APP_LOCAL_DEMO_REVIEWS: 'false'
+          REACT_APP_REVIEWS_MODE: public
+          GENERATE_SOURCEMAP: 'false'
+        run: |
+          npm run build
+          node ../docker/staging/check-bundle.cjs "$BUILD_PATH" .
+          node --test ../docker/staging/check-bundle.test.cjs
+          REACT_APP_STAGING_WORKFLOWS=synthetic-v1 BUILD_PATH="$RUNNER_TEMP/cashback-staging-synthetic" npm run build
+          node ../docker/staging/check-bundle.cjs "$RUNNER_TEMP/cashback-staging-synthetic" .
       - name: Check frontend security dependency contracts
         env:
           CASHBACK_DEPENDENCY_TEST_SCOPE: frontend

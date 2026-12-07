@@ -3,3 +3,5 @@
 
 # Recovered historical source hashes must survive Windows/Linux checkouts.
 /docker/local-registration/legacy-source/src/** -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+docker/staging/frontend-entry.sh text eol=lf
+docker/staging/read-only-preflight.sh text eol=lf

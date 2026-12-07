@@ -4,11 +4,12 @@ ARG NGINX_IMAGE=nginx:1.28.3-alpine@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf
 FROM ${NODE_IMAGE} AS build
 WORKDIR /app
 COPY cashback-frontend/package.json cashback-frontend/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN npm ci --include=dev --no-audit --no-fund
 COPY cashback-frontend/public ./public
 COPY cashback-frontend/src ./src
 COPY cashback-frontend/scripts ./scripts
 COPY cashback-frontend/tsconfig.json ./
+COPY cashback-frontend/index.html cashback-frontend/vite.config.mjs cashback-frontend/jest.config.cjs ./
 ARG STAGING_WORKFLOWS=disabled
 RUN test "$STAGING_WORKFLOWS" = disabled || test "$STAGING_WORKFLOWS" = synthetic-v1
 ENV REACT_APP_STAGING_WORKFLOWS=${STAGING_WORKFLOWS}
@@ -18,7 +19,8 @@ RUN node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('tsconfig
 RUN ./node_modules/.bin/tsc --noEmit --incremental false
 RUN npm run build
 COPY docker/staging/check-bundle.cjs /check-bundle.cjs
-RUN node /check-bundle.cjs /app/build
+COPY docker/staging/bundle-context-pins.json /bundle-context-pins.json
+RUN node /check-bundle.cjs /app/build /app
 FROM ${NGINX_IMAGE} AS runtime
 COPY --from=build /app/build /usr/share/nginx/html
 COPY docker/staging/nginx.conf /etc/nginx/staging.conf.template

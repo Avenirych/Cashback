@@ -71,7 +71,34 @@ REACT_APP_STAGING=true requires API_BASE=/api. Legacy catalog clients preserve l
 nginx strips exactly the leading /api/: browser /api/auth -> backend /auth; browser /api/api/bonus -> backend /api/bonus.
 No setupProxy.js runtime. SPA deep links fall back to index.html; /static missing files fail404.
 Historical local mailbox and bonus snapshot exceptions are disabled. Registration remains isolated; local demo review bypass is false.
-Build gate rejects local operational http URLs and source maps. Production bundle has NOT yet been built/validated in this task.
+Build gate rejects local operational http URLs and source maps. Bundle qualification does not authorize building or deploying a staging runtime against live data.
+
+The bundle gate has a fail-closed, reviewed-artifact exception for exactly two
+React Router 7.18.7 constructor bases. `bundle-context-pins.json` binds the full
+emitted JS bytes, both UTF-16 literal offsets, the installed Router source and
+the unchanged BrowserRouter application root (canonical LF). Every other URL
+match, changed artifact/source/version, missing evidence and any source map is
+rejected. Chunk/function names and supplied source maps grant no trust.
+
+Source-map inspection of the diagnostic build attributes both literals to
+`dist/development/chunk-Z7SQORRT.mjs:376` and `:390`; Router's published ESM
+exports select this development-named file even in a production build.
+`createBrowserURLImpl` receives BrowserRouter's real document window and
+replaces its default base with origin/href before URL construction. Its
+history `encodeLocation` consumer retains only pathname/search/hash; history
+push/replace/document navigation use createHref output, not the base literal.
+The DEFAULT_NAVIGATION_URL object is a validation fallback: BrowserRouter's
+navigator has createURL; fallback URL values in navigation validation are
+compared, never returned as navigation targets. Document-navigation validation
+only classifies the original destination and may throw. Neither literal is a
+fetch/XHR/WebSocket/EventSource/resource endpoint. Custom/memory/static router
+fallbacks are not an authorization for this application; a changed application
+root or any changed consumer requires a new review and artifact pin.
+
+This refines the operational-endpoint check; localhost public origins remain
+forbidden. Pins are intentionally brittle: an app/toolchain change must fail
+the gate until source attribution, downstream consumers and the complete new
+artifact are reviewed again. Do not regenerate pins automatically during build.
 robots.txt disallows all and X-Robots-Tag is emitted. These are not access control or proof of B03.
 No public TLS/ingress/tester authentication is implemented here; external staging remains NO-GO.
 

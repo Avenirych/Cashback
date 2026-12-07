@@ -71,7 +71,7 @@ Do not assume every declared volume exists or contains data without inspection.
 
 - Backend Dockerfile builds NestJS, then runs compiled code via `start:prod`.
   Compose overrides NODE_ENV to development; that does not enable migrations.
-- Frontend Dockerfile uses TypeScript 4.9.5/react-scripts 5.0.1 and `npm start`.
+- Frontend Dockerfile uses TypeScript 4.9.5/Vite 6.4.6 and `npm start`.
   It is a development server, not production-serving. `prestart` regenerates the
   index; local `npm run build` separately runs `prebuild` and produces static assets.
 - Bonus API uses Node 24/node:sqlite. Its SQLite store and main PostgreSQL backend

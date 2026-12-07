@@ -14,16 +14,16 @@ function harness() {
 }
 test('canonical npm start remains Nest and does not activate the dormant 3003/3005 demo launcher',()=>{
   assert.equal(require('../package.json').scripts.start,'nest start');
-  assert.equal(require('../cashback-frontend/package.json').scripts.start,'react-scripts start');
+  assert.equal(require('../cashback-frontend/package.json').scripts.start,'node scripts/vite.cjs serve');
 });
 test('default and explicit port are only 3003',()=>{
   assert.equal(selectedPort({}),3003);assert.equal(selectedPort({PORT:'3003'}),3003);
   for(const PORT of ['3000','3002','3004','','03003'])assert.throws(()=>selectedPort({PORT}),/only PORT=3003/);
 });
-test('starts attached frontend with exact demo settings and disables CRA browser',async()=>{
+test('starts attached frontend with exact demo settings and does not request automatic browser opening',async()=>{
   const h=harness();await main(h.options);
   assert.deepEqual(h.probes,[['127.0.0.1',3003],['::1',3003]]);assert.equal(h.spawns.length,1);
-  const [exe,args,o]=h.spawns[0];assert.equal(exe,process.execPath);assert.equal(args[1],'start');assert.equal(o.stdio,'inherit');
+  const [exe,args,o]=h.spawns[0];assert.equal(exe,process.execPath);assert.equal(args.length,2);assert.deepEqual(args.slice(1),['serve']);assert.match(args[0],/scripts[\\/]vite\.cjs$/);assert.equal(o.stdio,'inherit');
   for(const [k,v] of Object.entries({PORT:'3003',HOST:'localhost',CI:'true',BROWSER:'none',REACT_APP_REGISTRATION_ISOLATED:'true',REACT_APP_API_BASE:'http://127.0.0.1:3005'}))assert.equal(o.env[k],v);
   assert.deepEqual(h.opened,[URL]);
 });
@@ -51,10 +51,16 @@ test('missing dependencies and probe errors stop before spawning',async()=>{
   const h=harness();h.options.exists=()=>false;await assert.rejects(main(h.options),/dependencies are missing/);
   h.options.probe=async()=>{throw Object.assign(new Error('denied'),{code:'EACCES'});};await assert.rejects(main(h.options),/denied/);assert.equal(h.spawns.length,0);
 });
-function response(r){return {status:200,body:r==='/cashback-demo.json'?JSON.stringify({application:IDENTITY}):r==='/'?'<div id="root"></div><script src="/static/js/bundle.js"></script>':'const BACKEND_URL = ("http://127.0.0.1:3005"; route="Smart shopping with Cashback+"'};}
+
+test('a present wrapper never hides a missing Vite executable',async()=>{
+  const h=harness();h.options.exists=file=>!/[\\/]node_modules[\\/]vite[\\/]bin[\\/]vite\.js$/.test(file);
+  await assert.rejects(main(h.options),/dependencies are missing/);
+  assert.equal(h.spawns.length,0);assert.equal(h.opened.length,0);
+});
+function response(r){return {status:200,body:r==='/cashback-demo.json'?JSON.stringify({application:IDENTITY}):r==='/'?'<div id="root"></div><script src="/@vite/client"></script><script src="/src/index.tsx"></script>':r==='/src/index.tsx'?'passwordRecoveryToken;React.StrictMode':'const BACKEND_URL = ("http://127.0.0.1:3005"'};}
 test('identity requires project marker, React HTML and correct demo bundle',async()=>{
   assert.equal(await identify(async r=>response(r)),true);
-  for(const bad of ['/cashback-demo.json','/','/static/js/bundle.js']){
+  for(const bad of ['/cashback-demo.json','/','/src/index.tsx','/src/backend.ts']){
     assert.equal(await identify(async r=>r===bad?{status:200,body:'Unknown application'}:response(r)),false);
     assert.equal(await identify(async r=>r===bad?{status:302,body:response(r).body}:response(r)),false);
   }
@@ -73,3 +79,5 @@ test('probe closes its temporary listener',async()=>{
 });
 
 test('startup opens home and readiness has an elapsed-time deadline',async()=>{assert.equal(URL,'http://localhost:3003/');const h=harness();let clock=0,checks=0;h.options.now=()=>clock;h.options.readinessTimeout=1000;h.options.identifyFrontend=async()=>{checks++;clock+=1100;return true;};await assert.rejects(main(h.options),/readiness timed out/);assert.equal(checks,1);assert.equal(h.opened.length,0);});
+
+test('frontend tooling fixes build/serve NODE_ENV before importing Vite',()=>{const {invocation}=require('../cashback-frontend/scripts/vite.cjs');assert.deepEqual(invocation('build'),{nodeEnvironment:'production',args:['build','--configLoader','native']});assert.deepEqual(invocation('serve',['--port','3003']),{nodeEnvironment:'development',args:['--configLoader','native','--port','3003']});assert.throws(()=>invocation('unknown'),/UNKNOWN_FRONTEND_COMMAND/);});
