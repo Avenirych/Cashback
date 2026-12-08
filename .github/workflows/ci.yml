@@ -25,6 +25,10 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: package-lock.json
+      - name: Identify external Node/npm/tar toolchain (read-only)
+        shell: bash
+        run: |
+          node -e 'const fs=require("node:fs"),path=require("node:path"); const cli=fs.realpathSync(process.argv[1]); const root=path.resolve(path.dirname(cli),".."); const tar=require.resolve("tar/package.json",{paths:[root]}); console.log(JSON.stringify({node:process.version,npm:require(path.join(root,"package.json")).version,npmCli:cli,tar:require(tar).version,tarPackage:tar}));' "$(command -v npm)"
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run build
@@ -53,6 +57,10 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: cashback-frontend/package-lock.json
+      - name: Identify external Node/npm/tar toolchain (read-only)
+        shell: bash
+        run: |
+          node -e 'const fs=require("node:fs"),path=require("node:path"); const cli=fs.realpathSync(process.argv[1]); const root=path.resolve(path.dirname(cli),".."); const tar=require.resolve("tar/package.json",{paths:[root]}); console.log(JSON.stringify({node:process.version,npm:require(path.join(root,"package.json")).version,npmCli:cli,tar:require(tar).version,tarPackage:tar}));' "$(command -v npm)"
       - run: npm ci --include=dev --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run build
@@ -102,6 +110,10 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: cashback-frontend/bonus-api/package-lock.json
+      - name: Identify external Node/npm/tar toolchain (read-only)
+        shell: bash
+        run: |
+          node -e 'const fs=require("node:fs"),path=require("node:path"); const cli=fs.realpathSync(process.argv[1]); const root=path.resolve(path.dirname(cli),".."); const tar=require.resolve("tar/package.json",{paths:[root]}); console.log(JSON.stringify({node:process.version,npm:require(path.join(root,"package.json")).version,npmCli:cli,tar:require(tar).version,tarPackage:tar}));' "$(command -v npm)"
       - run: npm ci --no-audit --no-fund
       - run: node --check server.mjs
       - run: npm test

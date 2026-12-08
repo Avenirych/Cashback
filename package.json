@@ -56,7 +56,6 @@
     "@types/supertest": "^7.0.0",
     "i": "^0.3.7",
     "jest": "^30.0.0",
-    "npm": "^12.2.0",
     "oxlint": "^1.58.0",
     "oxlint-tsgolint": "^7.0.2001",
     "pg": "^8.23.1",
@@ -70,8 +69,14 @@
     "typescript": "^6.0.2"
   },
   "overrides": {
-    "@nestjs/platform-express": { "multer": "2.5.0" },
-    "@nestjs/mau": { "undici": "6.29.1" },
-    "external-editor": { "tmp": "0.2.7" }
+    "@nestjs/platform-express": {
+      "multer": "2.5.0"
+    },
+    "@nestjs/mau": {
+      "undici": "6.29.1"
+    },
+    "external-editor": {
+      "tmp": "0.2.7"
+    }
   }
 }
