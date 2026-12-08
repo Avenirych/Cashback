@@ -89,6 +89,19 @@ if(scope!=='bonus-api')test(scope+': Windows batch parsing escapes arbitrary bat
 });
 
 if(scope==='backend'){
+  test('backend: package-manager internals cannot resolve from the application dependency tree',options,()=>{
+    const manifest=dep('./package.json'),lock=dep('./package-lock.json');
+    for(const field of ['dependencies','devDependencies','optionalDependencies']){
+      assert.equal(manifest[field]?.npm,undefined,'npm CLI must remain external to the application');
+    }
+    for(const name of ['npm','tar']){
+      assert(!Object.keys(lock.packages).some(p=>p==='node_modules/'+name||p.endsWith('/node_modules/'+name)),name+' dependency chain must remain absent');
+      assert.throws(()=>dep.resolve(name),{code:'MODULE_NOT_FOUND'});
+      assert(!fs.existsSync(path.join(base,'node_modules',name)),'stale installed '+name+' must not produce a false PASS');
+    }
+    assert.equal(manifest.scripts.test,'node --experimental-vm-modules ./node_modules/jest/bin/jest.js');
+    assert.equal(manifest.scripts.build,'nest build');
+  });
   test('backend: external-editor retains tmp API and cleanup without launching an editor',options,t=>{
     const parent=fs.realpathSync(os.tmpdir());
     const scratch=fs.mkdtempSync(path.join(parent,'cashback-dependency-editor-'));
