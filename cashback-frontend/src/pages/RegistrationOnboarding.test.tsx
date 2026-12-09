@@ -11,8 +11,11 @@ test('terms and current fields create pending email verification, never program 
   global.fetch=jest.fn().mockResolvedValue({ok:true,text:async()=>JSON.stringify(response),json:async()=>response}) as typeof fetch;
   render(<AuthProvider><MemoryRouter><Register lang="EN" onLangChange={()=>{}}/></MemoryRouter></AuthProvider>);
   act(()=>{for(const [id,value] of [['firstName','New'],['lastName','Buyer'],['email',user.email],['phone','02079460123'],['password','Strong8!Buyer']])fireEvent.change(document.getElementById(id)!,{target:{value}});});
-  expect(screen.getByRole('button',{name:'Register'})).toBeDisabled();
-  for (const id of ['age-confirmed','terms','privacy-acknowledged']) fireEvent.click(document.getElementById(id)!);fireEvent.click(screen.getByRole('button',{name:'Register'}));
+  const submit = document.querySelector<HTMLButtonElement>('button.register-submit')!;
+  expect(submit.tagName).toBe('BUTTON');
+  expect(submit).toHaveAccessibleName('Register');
+  expect(submit).toBeDisabled();
+  for (const id of ['age-confirmed','terms','privacy-acknowledged']) fireEvent.click(document.getElementById(id)!);expect(submit).toBeEnabled();fireEvent.click(submit);
   await waitFor(()=>expect(global.fetch).toHaveBeenCalledTimes(1));
   await screen.findByRole('heading',{name:'Confirm your email'});
   expect(localStorage.getItem('cashback_token')).toBeNull();

@@ -20,8 +20,10 @@ afterEach(() => {
 });
 async function open(path: string) {
   window.history.replaceState({}, '', path);
-  const view = render(<App/>);
-  await act(async () => {});
+  let view!: ReturnType<typeof render>;
+  // Include the render that starts lazy route work in the async boundary.
+  // Callers still assert the actual destination UI after it settles.
+  await act(async () => { view = render(<App/>); });
   return view;
 }
 function expectRegistration() {
