@@ -1,5 +1,5 @@
 import React from 'react';
-import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {MemoryRouter} from 'react-router';
 import userEvent from '@testing-library/user-event';
 import Register from './Register';
@@ -110,7 +110,9 @@ test('server error is preserved, busy blocks repeated submission and allows retr
   fireEvent.submit(form); fireEvent.submit(form);
   expect(mockRegister).toHaveBeenCalledTimes(1);
   expect(document.getElementById('terms')).toBeDisabled();
-  reject(new Error('Email already registered'));
+  // Settle the controlled request inside React's async boundary before querying
+  // the error UI. The pending/busy assertions above still observe the real wait.
+  await act(async () => { reject(new Error('Email already registered')); });
   expect(await screen.findByRole('alert')).toHaveTextContent('Email already registered');
   await waitFor(() => expect(screen.getByRole('button',{name:'Регистрация'})).toBeEnabled());
 });
