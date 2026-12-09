@@ -5,7 +5,7 @@
     {"path":"src/App.tsx","canonicalLF":true,"sha256":"79f03c4b34251929294b3805acb1b29f744f628f4b1db4594a64918d475259d4"}
   ],
   "artifacts": [
-    {"profile":"staging-disabled","bytes":956512,"sha256":"0151266df80506cb2b7038f66787b79397403425fe1db74cd28a108c1ec7ba29","literalOffsets":[231901,232169]},
-    {"profile":"staging-synthetic-v1","bytes":956516,"sha256":"6742acb7864b23f02e1fa9ee07a0ff055fbf151dea8799ea14905242fddc79e9","literalOffsets":[231901,232169]}
+    {"profile":"staging-disabled","bytes":956526,"sha256":"1a713e036a523f7246b995c2b6db34ed0c7f332ae1759bedb5d11694b39c7576","literalOffsets":[231901,232169]},
+    {"profile":"staging-synthetic-v1","bytes":956530,"sha256":"e8b84e35ee9307fe9549f3067dd854a0aec685d68af92321ecd490ffad72624e","literalOffsets":[231901,232169]}
   ]
 }
