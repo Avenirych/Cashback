@@ -46,7 +46,7 @@ export default function PhoneInput(props: Props) {
         "& .MuiSelect-select":{padding:"12px 32px 12px 10px",display:"flex",alignItems:"center"}}}
     >
       <CountrySearchHeader><input aria-label={({ru:"Поиск страны",en:"Search countries",de:"Land suchen",fr:"Rechercher un pays"}[props.locale.toLowerCase()] || "Search countries")} placeholder={({ru:"Страна или код",en:"Country or calling code",de:"Land oder Vorwahl",fr:"Pays ou indicatif"}[props.locale.toLowerCase()] || "Country or calling code")} value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(!["Escape","ArrowDown","ArrowUp","Tab"].includes(e.key))e.stopPropagation();}} style={{width:"100%",padding:10,boxSizing:"border-box"}} /></CountrySearchHeader>
-      {options.filter(o => o.country === "GB" || o.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()) || ("+"+getCountryCallingCode(o.country)).includes(search.trim())).map(({country, name}) => <MenuItem key={country} value={country}
+      {options.filter(o => o.country === "GB" || o.country === props.country || o.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()) || ("+"+getCountryCallingCode(o.country)).includes(search.trim())).map(({country, name}) => <MenuItem key={country} value={country}
         sx={{gap:1,whiteSpace:"normal"}}>
         <CountryFlag country={country} /> <span>{name} (+{getCountryCallingCode(country)})</span>
       </MenuItem>)}
