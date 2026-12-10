@@ -89,6 +89,132 @@ if(scope!=='bonus-api')test(scope+': Windows batch parsing escapes arbitrary bat
 });
 
 if(scope==='backend'){
+  // Upstream evidence: fastify/fast-uri v3.1.8...v3.1.9, especially
+  // 597f254 (scheme), b110a35 (relative), ddfc6a5 (host), 39e6493 (suffix).
+  // Terser: bab93bde6e2156cdd2fdd27eadc4dffd7362dee3, v5.51.3.
+  // Resolve every locked instance and every declared consumer, rather than
+  // testing only a convenient hoisted copy. npm ls --all additionally refuses
+  // missing, invalid and extraneous installed dependencies in CI.
+  function securityInstances(name,requireSafeVersion=false){
+    const lock=JSON.parse(fs.readFileSync(path.join(base,'package-lock.json'),'utf8'));
+    const semver=dep('semver'),instances=new Map();
+    const safe=name==='fast-uri'?'>=3.1.9 <4 || >=4.2.3':'>=4.8.2 <5 || >=5.51.3';
+    for(const [location,entry] of Object.entries(lock.packages)){
+      if(location!=='node_modules/'+name&&!location.endsWith('/node_modules/'+name))continue;
+      const file=fs.realpathSync(path.join(base,location,'package.json'));
+      const installed=JSON.parse(fs.readFileSync(file,'utf8'));
+      assert.equal(installed.name,name);assert.equal(installed.version,entry.version,location);
+      if(requireSafeVersion)assert(semver.satisfies(installed.version,safe),name+' must exclude the five known advisory ranges');
+      instances.set(file,{location,version:installed.version,api:createRequire(file)(name)});
+    }
+    assert(instances.size>0,'mandatory installed '+name+' instances');
+    let consumers=0;
+    for(const [location,entry] of Object.entries(lock.packages)){
+      if(!['dependencies','optionalDependencies','peerDependencies'].some(field=>entry[field]?.[name]))continue;
+      const consumer=createRequire(path.join(base,location,'package.json'));
+      const resolved=fs.realpathSync(consumer.resolve(name+'/package.json'));
+      assert(instances.has(resolved),location+' must resolve to a checked locked '+name);
+      assert.equal(consumer(name),instances.get(resolved).api);
+      consumers++;
+    }
+    assert(consumers>0,'actual consumer resolution required for '+name);
+    return [...instances.values()];
+  }
+  test('backend: installed security targets match lockfile and actual consumers',options,t=>{
+    for(const name of ['fast-uri','terser'])for(const instance of securityInstances(name,true)){
+      t.diagnostic(name+' '+instance.version+' '+instance.location);
+    }
+  });
+  test('backend: GHSA-w74x-v6f9-j3xg rejects encoded URI schemes',options,()=>{
+    for(const {api:uri} of securityInstances('fast-uri')){
+      for(const input of ['%6Aavascript:alert(1)','%u006Aavascript:alert(1)','ht%74ps://example.invalid/']){
+        assert.equal(uri.parse(input).error,'URI scheme is malformed.');
+        assert.equal(uri.normalize(input),input);
+        assert.throws(()=>uri.resolve('https://example.invalid/app/',input),/URI scheme is malformed\./);
+      }
+      assert.equal(uri.equal('%68ttp://a/','http://a/'),false);
+      assert.equal(uri.normalize('HTTPS://Example.COM:443/a'),'https://example.com/a');
+    }
+  });
+  test('backend: GHSA-xhq7-xmqj-769h preserves relative reference meaning',options,()=>{
+    for(const {api:uri} of securityInstances('fast-uri')){
+      assert.equal(uri.normalize('a/../b'),'b');
+      assert.equal(uri.normalize('../x'),'../x');
+      assert.equal(uri.normalize('x/..'),'./');
+      assert.equal(uri.equal('../x','x'),false);
+      for(const ref of ['a/../b','../x','x/..','./a:b']){
+        assert.equal(uri.resolve('https://example.invalid/p/q/r',uri.normalize(ref)),
+          uri.resolve('https://example.invalid/p/q/r',ref));
+      }
+      assert.equal(uri.resolve('https://example.invalid/p/q/r','../x'),'https://example.invalid/p/x');
+    }
+  });
+  test('backend: GHSA-wjr9-j795-jxcr rejects ambiguous domain hosts',options,()=>{
+    for(const {api:uri} of securityInstances('fast-uri')){
+      for(const scheme of ['http','https','ws','wss'])for(const host of ['b@evil.example','ev\til.example','ev\nil.example','ev\ril.example']){
+        const input=scheme+'://user@'+host+'/path';
+        assert.equal(uri.parse(input).error,'URI host is malformed.');
+        assert.equal(uri.normalize(input),input);
+        assert.equal(uri.equal(input,input),false);
+        assert.throws(()=>uri.resolve(scheme+'://trusted.example/','//user@'+host+'/path'),/URI host is malformed\./);
+      }
+      assert.equal(uri.normalize('http://Example.COM/'),'http://example.com/');
+      assert.equal(uri.resolve('http://trusted.example/','//user@example.com/p'),'http://user@example.com/p');
+    }
+  });
+  test('backend: GHSA-333x-w4r6-6crp keeps suffix references inert',options,()=>{
+    for(const {api:uri} of securityInstances('fast-uri')){
+      const suffix={reference:'suffix',scheme:'x'};
+      assert.equal(uri.normalize('javascript:alert(1)',suffix),'javascript%3Aalert(1)');
+      for(const input of ['javascript:alert(1)','data:text/html,x','vbscript:msgbox(1)']){
+        const normalized=uri.normalize(input,suffix);
+        assert(!/^(?:javascript|data|vbscript):/i.test(normalized));
+        assert.equal(uri.parse(normalized).scheme,undefined);
+      }
+      assert.equal(uri.normalize('path/to/file',suffix),'path/to/file');
+      assert.equal(uri.normalize('a/b:c',suffix),'a/b:c');
+    }
+  });
+  test('backend: AJV resolves local escaped and relative external schema references',options,()=>{
+    const lock=JSON.parse(fs.readFileSync(path.join(base,'package-lock.json'),'utf8'));
+    let count=0;
+    for(const [location,entry] of Object.entries(lock.packages)){
+      if(!entry.dependencies?.['fast-uri'])continue;
+      const file=path.join(base,location,'package.json');
+      if(JSON.parse(fs.readFileSync(file,'utf8')).name!=='ajv')continue;
+      const consumer=createRequire(file),Ajv=consumer('ajv'),uri=consumer('fast-uri');
+      const ajv=new Ajv({uriResolver:uri});
+      const validate=ajv.compile({$ref:'#/definitions/Record%3Cstring%2CPerson%3E',definitions:{
+        Person:{type:'object',properties:{firstName:{type:'string'}}},
+        'Record<string,Person>':{type:'object',additionalProperties:{$ref:'#/definitions/Person'}}
+      }});
+      assert.equal(validate({joe:{firstName:'Joe'}}),true);
+      assert.equal(validate({joe:{firstName:42}}),false);
+      ajv.addSchema({$id:'https://schemas.example.invalid/common.json',type:'string'});
+      const relative=ajv.compile({$id:'https://schemas.example.invalid/forms/person.json',type:'object',
+        properties:{name:{$ref:'../common.json'}},required:['name']});
+      assert.equal(relative({name:'synthetic'}),true);assert.equal(relative({name:42}),false);
+      count++;
+    }
+    assert(count>0,'actual AJV consumer required');
+  });
+  test('backend: GHSA-6jpm-p5cq-9q44 excludes input sourcesContent without opt-in',options,async()=>{
+    for(const {api:terser} of securityInstances('terser')){
+      const marker='SYNTHETIC_SOURCE_CONTENT_NOT_FOR_OUTPUT';
+      const content={version:3,file:'input.js',sources:['original.js'],names:[],mappings:'AAAA',
+        sourcesContent:['/* '+marker+' */\nvar answer = 1 + 2;']};
+      for(const includeSources of [false,true]){
+        const out=await terser.minify({'input.js':'var answer = 1 + 2;'},
+          {compress:true,mangle:false,sourceMap:{content,filename:'out.js',includeSources}});
+        assert.equal(out.error,undefined);assert(out.code.length>0);
+        assert.equal(vm.runInNewContext(out.code+';answer'),3);
+        const map=JSON.parse(out.map);assert.equal(map.version,3);assert.equal(map.file,'out.js');
+        assert(map.sources.includes('original.js'));assert(map.mappings.length>0);
+        if(includeSources)assert(map.sourcesContent.some(source=>source?.includes(marker)));
+        else {assert.equal(map.sourcesContent,undefined);assert(!out.map.includes(marker));}
+      }
+    }
+  });
   test('backend: package-manager internals cannot resolve from the application dependency tree',options,()=>{
     const manifest=dep('./package.json'),lock=dep('./package-lock.json');
     for(const field of ['dependencies','devDependencies','optionalDependencies']){
