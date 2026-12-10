@@ -11,6 +11,7 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const setupProxy = require('./src/setupProxy.js');
 const {lint} = require('./scripts/lint.cjs');
 const {filePolicyStatus} = require('./scripts/dev-file-policy.cjs');
+const {stagingRouterPlugin} = require('./scripts/staging-router.cjs');
 
 export default defineConfig(({command, mode}) => {
   const selected = loadEnv(mode, root, environment.PUBLIC_KEYS);
@@ -35,7 +36,7 @@ export default defineConfig(({command, mode}) => {
     envPrefix: [],
     define,
     cacheDir,
-    plugins: [react(), {
+    plugins: [stagingRouterPlugin({root,staging:publicValues.REACT_APP_STAGING,command}), react(), {
       name: 'cashback-existing-local-proxy',
       configureServer(server) {
         server.middlewares.use((req,res,next) => {

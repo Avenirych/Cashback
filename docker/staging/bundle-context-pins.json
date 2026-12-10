@@ -3,9 +3,5 @@
   "sources": [
     {"path":"node_modules/react-router/dist/development/chunk-Z7SQORRT.mjs","sha256":"76d147db17cac0b0fdcc4f30cee61fe62b2cf65e85e36281b5b14357a46870b5"},
     {"path":"src/App.tsx","canonicalLF":true,"sha256":"79f03c4b34251929294b3805acb1b29f744f628f4b1db4594a64918d475259d4"}
-  ],
-  "artifacts": [
-    {"profile":"staging-disabled","bytes":956526,"sha256":"1a713e036a523f7246b995c2b6db34ed0c7f332ae1759bedb5d11694b39c7576","literalOffsets":[231901,232169]},
-    {"profile":"staging-synthetic-v1","bytes":956530,"sha256":"e8b84e35ee9307fe9549f3067dd854a0aec685d68af92321ecd490ffad72624e","literalOffsets":[231901,232169]}
   ]
 }

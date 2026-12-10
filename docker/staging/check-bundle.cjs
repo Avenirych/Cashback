@@ -14,16 +14,8 @@ function sourceIdentity(root){
   if(hash(bytes)!==source.sha256)throw Error('STAGING_ROUTER_IDENTITY_REFUSED');
  }
 }
-function approvedContext(bytes,matches,root){
- // A complete, reviewed artifact identity binds ALL callers and consumers, not
- // merely a function name, a vendor label, a nearby new URL, or a source map.
- const approval=pins.artifacts.find(item=>item.sha256===hash(bytes)&&item.bytes===bytes.length);
- if(!approval||matches.length!==approval.literalOffsets.length)return false;
- if(matches.some((item,i)=>item.index!==approval.literalOffsets[i]||item[0]!=='http://localhost'))return false;
- sourceIdentity(root);
- return true;
-}
 function scan(dir,root=process.cwd()){
+ sourceIdentity(root);
  for(const e of fs.readdirSync(dir,{withFileTypes:true})){
   const file=path.join(dir,e.name);
   if(e.isSymbolicLink())throw Error('STAGING_SYMLINK_REFUSED');
@@ -31,7 +23,7 @@ function scan(dir,root=process.cwd()){
   else if(e.name.endsWith('.map'))throw Error('STAGING_SOURCEMAP_REFUSED');
   else if(/\.(js|html|json)$/.test(e.name)){
    const bytes=fs.readFileSync(file),matches=[...bytes.toString('utf8').matchAll(/https?:\/\/(?:localhost|127\.0\.0\.1)(?=[:/"'])/gi)];
-   if(matches.length&&!approvedContext(bytes,matches,root))throw Error('STAGING_LOOPBACK_URL_IN_BUNDLE');
+   if(matches.length)throw Error('STAGING_LOOPBACK_URL_IN_BUNDLE');
   }
  }
  return true;

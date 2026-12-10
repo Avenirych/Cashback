@@ -85,11 +85,13 @@ jobs:
           REACT_APP_REVIEWS_MODE: public
           GENERATE_SOURCEMAP: 'false'
         run: |
+          node --test scripts/staging-router.test.cjs
           npm run build
           node ../docker/staging/check-bundle.cjs "$BUILD_PATH" .
           node --test ../docker/staging/check-bundle.test.cjs
           REACT_APP_STAGING_WORKFLOWS=synthetic-v1 BUILD_PATH="$RUNNER_TEMP/cashback-staging-synthetic" npm run build
           node ../docker/staging/check-bundle.cjs "$RUNNER_TEMP/cashback-staging-synthetic" .
+          STAGING_BUNDLE_TEST_FIXTURE="$RUNNER_TEMP/cashback-staging-synthetic" node --test ../docker/staging/check-bundle.test.cjs
       - name: Check frontend security dependency contracts
         env:
           CASHBACK_DEPENDENCY_TEST_SCOPE: frontend

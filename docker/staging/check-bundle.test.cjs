@@ -12,12 +12,15 @@ const fixture=process.env.STAGING_BUNDLE_TEST_FIXTURE;
 assert.ok(fixture,'real, locally built staging fixture required');
 const entry=JSON.parse(fs.readFileSync(path.join(fixture,'.vite/manifest.json'),'utf8'))['index.html'].file;
 const reviewed=fs.readFileSync(path.join(fixture,entry),'utf8');
+const originalRouter=fs.readFileSync(path.join(root,'node_modules/react-router/dist/development/chunk-Z7SQORRT.mjs'),'utf8');
 function check(files,sourceRoot=root){
  const dir=fs.mkdtempSync(path.join(temporary,'bundle-context-'));
  try{for(const [name,text]of Object.entries(files))fs.writeFileSync(path.join(dir,name),text);return scan(dir,sourceRoot);}
  finally{fs.rmSync(dir,{recursive:true,force:true});}
 }
-test('real map-free staging artifact passes with pinned source identity',()=>assert.equal(scan(fixture,root),true));
+test('mandatory real staging artifact is accepted by the strict checker',()=>assert.equal(scan(fixture,root),true));
+
+test('original pinned Router loopback contexts are refused despite source approval',()=>assert.throws(()=>check({'original-router.js':originalRouter}),/STAGING_LOOPBACK_URL_IN_BUNDLE/));
 test('both reviewed constructor bases retain their exact pinned contexts',()=>{
  assert.equal(check({'arbitrary-name.js':reviewed}),true);
  const source=fs.readFileSync(path.join(root,'node_modules/react-router/dist/development/chunk-Z7SQORRT.mjs'),'utf8');
@@ -26,6 +29,12 @@ test('both reviewed constructor bases retain their exact pinned contexts',()=>{
  sourceIdentity(root);
 });
 test('same-origin operational endpoints remain allowed',()=>assert.equal(check({'app.js':'fetch("/api/auth/profile")'}),true));
+
+test('symbolic artifact entry is refused before reading content',()=>{
+ const original=fs.readdirSync;
+ fs.readdirSync=function(dir,options){if(dir==='synthetic-symlink-directory')return [{name:'link.js',isSymbolicLink:()=>true}];return original.call(this,dir,options);};
+ try{assert.throws(()=>scan('synthetic-symlink-directory',root),/STAGING_SYMLINK_REFUSED/);}finally{fs.readdirSync=original;}
+});
 test('pinned Router bases are parsing/validation values, never generated network destinations',()=>{
  sourceIdentity(root);
  const source=fs.readFileSync(path.join(root,'node_modules/react-router/dist/development/chunk-Z7SQORRT.mjs'),'utf8');
@@ -60,7 +69,7 @@ const negative={
  'unreviewed vendor context':'function vendor(){return new URL("http://localhost")}',
  'forged Router function name':'function createBrowserURLImpl(){return new URL("http://localhost")}',
  'extra unconfirmed literal':reviewed+';const base="http://localhost";',
- 'modified Router context':reviewed.replace('s.location.origin!=="null"','s.location.origin==="null"'),
+ 'modified Router context':originalRouter.replace('http://localhost','http://localhost:3001'),
  'dangerous downstream use':reviewed+';fetch(new URL("/api", "http://localhost"));',
  'loopback network destination':'new WebSocket("http://127.0.0.1:8080/socket")',
  'XHR destination':'const x=new XMLHttpRequest();x.open("GET","http://localhost/api");',
@@ -75,6 +84,8 @@ const negative={
 for(const [name,text]of Object.entries(negative))test('refuses '+name,()=>assert.throws(()=>check({'index-Cbi8Zno8.js':text}),/STAGING_LOOPBACK_URL_IN_BUNDLE/));
 test('approved artifact cannot hide a forbidden URL in another file',()=>assert.throws(()=>check({'main.js':reviewed,'config.json':'{"api":"http://localhost/api"}'}),/STAGING_LOOPBACK_URL_IN_BUNDLE/));
 test('forged source map attribution never grants an exception',()=>assert.throws(()=>check({'main.js':'fetch("http://localhost/api")','main.js.map':JSON.stringify({sources:['react-router'],sourcesContent:[reviewed]})}),/STAGING_(LOOPBACK_URL_IN_BUNDLE|SOURCEMAP_REFUSED)/));
+
+test('source map alongside a clean artifact is refused',()=>assert.throws(()=>check({'main.js':reviewed,'main.js.map':'{}'}),/STAGING_SOURCEMAP_REFUSED/));
 test('missing mandatory source evidence is rejected',()=>assert.throws(()=>check({'main.js':reviewed},path.join(temporary,'nonexistent-source-root'))));
 test('unconfirmed Router version and changed source are rejected',()=>{
  const fake=fs.mkdtempSync(path.join(temporary,'router-identity-'));
