@@ -30,6 +30,8 @@ jobs:
         run: |
           node -e 'const fs=require("node:fs"),path=require("node:path"); const cli=fs.realpathSync(process.argv[1]); const root=path.resolve(path.dirname(cli),".."); const tar=require.resolve("tar/package.json",{paths:[root]}); console.log(JSON.stringify({node:process.version,npm:require(path.join(root,"package.json")).version,npmCli:cli,tar:require(tar).version,tarPackage:tar}));' "$(command -v npm)"
       - run: npm ci --no-audit --no-fund
+      - name: Verify complete installed backend dependency tree
+        run: npm ls --all
       - run: npm run typecheck
       - run: npm run build
 
@@ -39,6 +41,75 @@ jobs:
         env:
           CASHBACK_DEPENDENCY_TEST_SCOPE: backend
         run: npm run test:dependency-security
+      - name: Audit backend dependencies with explicit security policy
+        shell: bash
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const {spawnSync} = require('node:child_process');
+          const blocked = new Set([
+            'GHSA-w74x-v6f9-j3xg', 'GHSA-xhq7-xmqj-769h',
+            'GHSA-wjr9-j795-jxcr', 'GHSA-333x-w4r6-6crp',
+            'GHSA-6jpm-p5cq-9q44',
+          ]);
+          const severities = ['info', 'low', 'moderate', 'high', 'critical'];
+          for (const production of [false, true]) {
+            const args = ['audit', '--json', '--audit-level=low', '--logs-max=0',
+              '--fetch-retries=0', '--fetch-timeout=20000', '--no-update-notifier'];
+            if (production) args.push('--omit=dev');
+            const result = spawnSync('npm', args, {
+              encoding: 'utf8', timeout: 45000, maxBuffer: 8 * 1024 * 1024,
+            });
+            console.log('BACKEND_AUDIT_SCOPE=' + (production ? 'production' : 'all'));
+            process.stdout.write(result.stdout || '');
+            process.stderr.write(result.stderr || '');
+            assert.ifError(result.error);
+            assert.equal(result.signal, null, 'audit must complete normally');
+            assert([0, 1].includes(result.status), 'audit operational exit must fail');
+            const report = JSON.parse(result.stdout);
+            assert.equal(report.error, undefined, 'registry/audit errors must fail');
+            assert.equal(report.auditReportVersion, 2);
+            const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+            assert(object(report.vulnerabilities), 'complete vulnerabilities object required');
+            assert(object(report.metadata) && object(report.metadata.vulnerabilities));
+            assert(object(report.metadata.dependencies), 'dependency metadata required');
+            for (const field of ['prod', 'dev', 'optional', 'peer', 'peerOptional', 'total']) {
+              assert(Number.isSafeInteger(report.metadata.dependencies[field]) &&
+                report.metadata.dependencies[field] >= 0, 'invalid dependency count: ' + field);
+            }
+            assert(report.metadata.dependencies.total > 0, 'empty dependency audit refused');
+            const counts = Object.fromEntries(severities.map(severity => [severity, 0]));
+            const vulnerabilities = report.vulnerabilities;
+            for (const [name, finding] of Object.entries(vulnerabilities)) {
+              assert(object(finding) && finding.name === name && severities.includes(finding.severity));
+              assert(Array.isArray(finding.nodes) && finding.nodes.length > 0);
+              assert(Array.isArray(finding.via) && finding.via.length > 0);
+              counts[finding.severity]++;
+              for (const via of finding.via) {
+                if (typeof via === 'string') {
+                  assert(Object.hasOwn(vulnerabilities, via), 'incomplete transitive advisory chain');
+                } else {
+                  assert(object(via) && typeof via.url === 'string' && typeof via.range === 'string');
+                  assert(severities.includes(via.severity));
+                  const url = new URL(via.url);
+                  assert.equal(url.origin, 'https://github.com');
+                  const match = /^\/advisories\/(GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4})$/.exec(url.pathname);
+                  assert(match, 'unrecognized advisory identity');
+                  assert(!blocked.has(match[1]), 'target advisory remains: ' + match[1]);
+                  assert(!['high', 'critical'].includes(via.severity), 'High/Critical advisory refused');
+                }
+              }
+            }
+            const metadata = report.metadata.vulnerabilities;
+            for (const severity of severities) assert.equal(metadata[severity], counts[severity]);
+            const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
+            assert.equal(metadata.total, total, 'incomplete vulnerability counts');
+            assert.equal(result.status, total > 0 ? 1 : 0, 'audit exit/count contradiction');
+            assert.equal(counts.high, 0); assert.equal(counts.critical, 0);
+            if (production) assert.equal(total, 0, 'production vulnerabilities refused');
+            console.log('BACKEND_AUDIT_POLICY_PASS ' + JSON.stringify(counts));
+          }
+          NODE
 
   frontend:
     runs-on: ubuntu-24.04
