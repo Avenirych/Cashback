@@ -33,7 +33,11 @@
       "password",
       "email_verified",
       "email_token",
-      "email_token_expires_at"
+      "email_token_expires_at",
+      "session_version",
+      "password_reset_digest",
+      "password_reset_expires_at",
+      "password_reset_session_version"
     ]
   },
   {
@@ -205,5 +209,30 @@
     "kind": "OBJECT_FUNCTION",
     "object": "pg_catalog.pg_control_system",
     "privilege": "execute"
+  },
+  {
+    "kind": "OBJECT_TABLE",
+    "object": "auth_password_mail_jobs",
+    "privilege": "select"
+  },
+  {
+    "kind": "OBJECT_TABLE",
+    "object": "auth_password_mail_jobs",
+    "privilege": "insert"
+  },
+  {
+    "kind": "OBJECT_TABLE",
+    "object": "auth_password_mail_jobs",
+    "privilege": "update"
+  },
+  {
+    "kind": "OBJECT_TABLE",
+    "object": "auth_password_mail_jobs",
+    "privilege": "delete"
+  },
+  {
+    "kind": "OBJECT_TABLE",
+    "object": "auth_password_schema",
+    "privilege": "select"
   }
 ]

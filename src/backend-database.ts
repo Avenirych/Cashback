@@ -1,3 +1,4 @@
+import { verifyStagingSchema } from './staging-schema';
 import { verifyFunctionalStaging } from './staging-functional';
 import { DataSource } from 'typeorm';
 import type { DataSourceOptions } from 'typeorm';
@@ -33,6 +34,7 @@ export async function initializeBackendSource(source: IdentitySource, config = b
       throw new Error('STAGING_DATABASE_IDENTITY_REFUSED');
     }
     await requireSessions();
+    await verifyStagingSchema(source);
     await verifyFunctionalStaging(source, config.functional);
     return source;
   } catch (error) {

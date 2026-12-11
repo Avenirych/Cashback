@@ -20,6 +20,7 @@ DO $negative$
 DECLARE t text;
 BEGIN
  BEGIN EXECUTE 'CREATE TABLE public.should_never_exist(id int)'; RAISE EXCEPTION 'DDL_ALLOWED'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN EXECUTE 'CREATE TEMP TABLE should_never_exist(id int)'; RAISE EXCEPTION 'TEMP_ALLOWED'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN EXECUTE 'CREATE SCHEMA should_never_exist'; RAISE EXCEPTION 'SCHEMA_DDL_ALLOWED'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN EXECUTE 'CREATE ROLE should_never_exist'; RAISE EXCEPTION 'ROLE_DDL_ALLOWED'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN EXECUTE 'SET ROLE cashback_staging_schema'; RAISE EXCEPTION 'OWNER_ESCALATION_ALLOWED'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
@@ -36,6 +37,8 @@ BEGIN
  END LOOP;
  IF has_database_privilege(current_user,'postgres','CONNECT') OR has_database_privilege(current_user,'template1','CONNECT')
  THEN RAISE EXCEPTION 'FOREIGN_DATABASE_CONNECT_ALLOWED'; END IF;
+ IF NOT has_column_privilege(current_user,'public.users','session_version','UPDATE') OR NOT has_table_privilege(current_user,'public.auth_password_schema','SELECT') THEN RAISE EXCEPTION 'AUTH_GRANTS_MISSING'; END IF;
+ BEGIN EXECUTE 'UPDATE public.auth_password_schema SET version=1 WHERE false'; RAISE EXCEPTION 'AUTH_MARKER_WRITE_ALLOWED'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $negative$;
 -- Deliberately rollback even successful rehearsal. Separate positive auth/ownership E2E still required.
 ROLLBACK;

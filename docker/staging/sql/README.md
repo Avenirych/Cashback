@@ -7,6 +7,7 @@ This is independent SQL authored for a NEW, EMPTY, synthetic PostgreSQL17 cluste
 - apply.sql: psql transaction wrapper, ON_ERROR_STOP, no echo, session-only log suppression for password-bearing statement; all failures roll back transactional roles/DDL/data.
 - 00-preflight.sql: mandatory independent cluster/OID/data-directory pins, approval B02_SYNTHETIC_ONLY, exact database cashback_staging_app/owner cashback_staging_owner, direct Unix socket, PG17, no existing public objects/custom schemas/roles/extensions or foreign user DB, advisory transaction lock. No missing-variable defaults. Reject known historical cluster. This guard intentionally REFUSES rerunning on an installed/partial schema.
 - 10-schema.sql:18 public tables + private staging_meta.baseline; empty application tables, only version/policy constants inserted.10 registered TypeORM entities covered;8 raw-SQL activity tables covered. Empty legacy bonus tables exist solely for entity metadata compatibility; no runtime access or data. No finance/finance_identity or account_uuid.
+- 15-auth.sql: generated from the two existing TypeORM auth migrations, in session/password order, under schema-owner; checked byte-for-byte by validate(). Adds two public tables.
 - 20-runtime.sql: exact role and grants. STAGING_RUNTIME_PASSWORD comes from a protected environment file bridge, not CLI arguments or committed SQL. Use the SAME secret as backend db_password; >=32 characters, no CR/LF. No passwords have been generated here.
 - 30-verify.sql: owner-side role/ownership/membership, forbidden financial/DDL/private access, empty-user-state and table-count checks before COMMIT.
 - 40-runtime-negative.sql: future separate DIRECT runtime TLS connection; guarded negative DDL/escalation/financial access/nonzero-balance/private-schema/foreign-DB checks, always ROLLBACK. Not included in apply.sql and not executed now.
@@ -23,7 +24,7 @@ This is independent SQL authored for a NEW, EMPTY, synthetic PostgreSQL17 cluste
 
 Runtime grants:
 - database cashback_staging_app CONNECT; public schema USAGE.
-- users SELECT/INSERT; UPDATE only email,name,first_name,last_name,phone_e164,avatar_url,password,email_verified,email_token,email_token_expires_at. No balance UPDATE or DELETE. Whole-row INSERT is needed by current TypeORM INSERT/RETURNING; balance CHECK=0 prevents financial value insertion. Email CHECK accepts only synthetic @example.invalid. These restrictions apply ONLY to this synthetic DB, never to historical data.
+- users SELECT/INSERT; UPDATE only email,name,first_name,last_name,phone_e164,avatar_url,password,email_verified,email_token,email_token_expires_at,session_version,password_reset_digest,password_reset_expires_at,password_reset_session_version. No balance UPDATE or DELETE. Whole-row INSERT is needed by current TypeORM INSERT/RETURNING; balance CHECK=0 prevents financial value insertion. Email CHECK accepts only synthetic @example.invalid. These restrictions apply ONLY to this synthetic DB, never to historical data.
 - forum_users/forum_topics/forum_posts/topic/post SELECT only. B01 closes forum mutations; no insert/update/delete or sequence grants are needed.
 - marketing_preferences SELECT/INSERT; UPDATE only accountUpdates,specialOffers,partnerRecommendations,smsMarketing,smsMarketingGrantedAt,smsMarketingRevokedAt,smsMarketingConsentVersion,updatedAt.
 - activity_limits_schema/activity_limit_policies/activity_user_plans SELECT only.
@@ -51,3 +52,13 @@ B01 DEMO_ONLY closes registration, forum is read-only, public reviews disabled. 
 9. Interrupt/retry on fresh test fixtures to prove rollback; successful installed baseline must REFUSE rerun, never erase records. No DROP schema/role/database rollback script provided. Tear down only proven owned ephemeral resources after separate authorization, preserving existing Docker resources.
 
 PG17 parser checks outer SQL grammar; DO-body compilation, actual execution, permissions, real constraints/locks and lifecycle must be proven by this future rehearsal. No runtime readiness follows from static validation.
+
+## Auth reconciliation (prepared, PostgreSQL NOT RUN)
+
+Manual apply order is baseline 10-schema.sql (18 tables), generated 15-auth.sql (SessionVersion then PasswordRecovery), 20-runtime.sql and final 30-verify.sql (20 public tables, excluding the later forum extension). All remain inside apply.sql BEGIN/COMMIT; new auth objects are created under cashback_staging_schema. Existing empty-schema guard prevents reinstall over data. No finance migrations are selected.
+
+15-auth.sql is a deterministic capture of the TWO existing TypeORM up() methods, not independently maintained migration SQL. migrations.cjs runs them against an offline query collector, records source SHA256 and preserves exact SQL order. validate() requires byte equality against a fresh capture and checks the shared startup/owner catalog gate. Any source drift MUST refuse approval; regenerate only from reviewed TypeORM source and requalify before a separately approved manual apply. No backend migration automation or database access is introduced.
+
+Additional runtime grants are column UPDATE on users.session_version/password_reset_digest/password_reset_expires_at/password_reset_session_version, CRUD on auth_password_mail_jobs, SELECT on auth_password_schema. Password and session service SQL was reviewed: mail jobs use UUIDs and require no new sequence privileges. Balance CHECK=0, no users DELETE/balance UPDATE, no bonus/finance access, no account_uuid enrollment and PRODUCTION_NOT_APPROVED remain mandatory.
+
+Offline validation without creating a report: set STAGING_SQL_PARSER for the current process and call exported validate(parserPath); print the returned object. Restore the prior environment value afterward. Do not invoke the report-writing CLI. The PG17 parser cannot compile DO bodies or prove real effective ACL/catalog behavior. Separate PostgreSQL17 qualification must attest exact pg_get_constraintdef/default/index representations, ownership, PUBLIC/inherited rights, transaction rollback, rerun refusal, runtime negative SQL and both missing/excess privilege cases before runtime approval.

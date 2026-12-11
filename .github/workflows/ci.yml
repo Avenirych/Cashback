@@ -32,6 +32,21 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Verify complete installed backend dependency tree
         run: npm ls --all
+      - name: Validate staging SQL with pinned PostgreSQL 17 grammar
+        shell: bash
+        run: |
+          parser_dir="$RUNNER_TEMP/cashback-pg17-parser"
+          npm install --prefix "$parser_dir" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund --fetch-retries=0 libpg-query@17.7.4
+          STAGING_SQL_PARSER="$parser_dir/node_modules/libpg-query" node <<'NODE'
+          const assert = require('node:assert/strict');
+          const parserPath = process.env.STAGING_SQL_PARSER;
+          assert.equal(require(parserPath + '/package.json').version, '17.7.4');
+          require('./docker/staging/sql/validate.cjs').validate(parserPath).then(result => {
+            assert(result.parserVersion >= 170000 && result.parserVersion < 180000);
+            assert.equal(result.publicTables, 20);
+            console.log(JSON.stringify(result));
+          }).catch(error => { console.error(error); process.exitCode = 1; });
+          NODE
       - run: npm run typecheck
       - run: npm run build
 
