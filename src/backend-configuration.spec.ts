@@ -49,9 +49,9 @@ test('staging mail ignores every request Origin and uses configured verification
 test('production is not an alias for staging and is reserved/closed',()=>expect(()=>backendConfiguration({...staging(),CASHBACK_BACKEND_PROFILE:'production'})).toThrow('PRODUCTION_NOT_APPROVED'));
 test('mode is not selected from NODE_ENV; historical launcher default remains development',()=>expect(backendProfile({NODE_ENV:'production'})).toBe('development'));
 const identity={database:'cashback_staging_test',username:'cashback_staging_runtime',cluster:'7700000000000000001',version:170011,rolsuper:false,rolcreaterole:false,rolcreatedb:false,rolbypassrls:false};
-function source(actual:unknown=identity) { return {isInitialized:true,initialize:jest.fn(async()=>undefined),query:jest.fn(async(_sql?: string)=>_sql?.includes('pg_is_in_recovery')?[{primary:true,ready:true}]:_sql?.includes('has_column_privilege')?[{readable:true,writable:true}]:[actual]),destroy:jest.fn(async()=>undefined)}; }
+function source(actual:unknown=identity) { return {isInitialized:true,initialize:jest.fn(async()=>undefined),query:jest.fn(async(_sql?: string)=>_sql?.includes('AS auth_schema')?[{role_closed:true,ownership_closed:true,financial_closed:true,auth_grants:true,auth_schema:true}]:_sql?.includes('pg_is_in_recovery')?[{primary:true,ready:true}]:_sql?.includes('has_column_privilege')?[{readable:true,writable:true}]:[actual]),destroy:jest.fn(async()=>undefined)}; }
 test('connection identity checked before returning staged source; only SELECT issued',async()=>{
-  const s=source();await initializeBackendSource(s as any,backendConfiguration(staging()));expect(s.query).toHaveBeenCalledTimes(3);for(const [sql] of s.query.mock.calls)expect(sql).toMatch(/^SELECT/);expect(s.destroy).not.toHaveBeenCalled();
+  const s=source();await initializeBackendSource(s as any,backendConfiguration(staging()));expect(s.query).toHaveBeenCalledTimes(4);for(const [sql] of s.query.mock.calls)expect(sql).toMatch(/^SELECT/);expect(s.destroy).not.toHaveBeenCalled();
 });
 test.each([{cluster:'7698666936429441062'},{cluster:'7700000000000000002'},{database:'cashback_historical_03573b7'},{username:'cashback_hist_owner'},{version:160000},{version:undefined},{version:null},{version:'170011'},{rolsuper:true},{rolcreaterole:true},{rolcreatedb:true},{rolbypassrls:true}])('connection alias/spoof/privilege mismatch fails %#',async change=>{
   const s=source({...identity,...change});await expect(initializeBackendSource(s as any,backendConfiguration(staging()))).rejects.toThrow('STAGING_DATABASE_IDENTITY_REFUSED');expect(s.destroy).toHaveBeenCalledTimes(1);
@@ -101,4 +101,23 @@ test('session update permission missing prevents serving',async()=>{
   s.query.mockImplementation(async sql=>sql?.includes('has_column_privilege')?[{readable:true,writable:false}]:original(sql));
   await expect(initializeBackendSource(s as any,backendConfiguration(staging()))).rejects.toThrow('STAGING_DATABASE_IDENTITY_REFUSED');
   expect(s.destroy).toHaveBeenCalledTimes(1);
+});
+
+test.each(['role_closed','ownership_closed','financial_closed','auth_grants','auth_schema'])('staging rejects catalog violation %s before serving',async key=>{const s=source(),original=s.query.getMockImplementation()!;s.query.mockImplementation(async sql=>sql?.includes('AS auth_schema')?[{role_closed:true,ownership_closed:true,financial_closed:true,auth_grants:true,auth_schema:true,[key]:false}]:original(sql));await expect(initializeBackendSource(s as any,backendConfiguration(staging()))).rejects.toThrow('STAGING_DATABASE_IDENTITY_REFUSED');expect(s.destroy).toHaveBeenCalledTimes(1);});
+
+// These are offline control-flow regressions; PG17 ACL drift fixtures remain mandatory.
+
+test.each(['cashback_staging_runtime','cashback_staging_other'])('runtime gate binds actual user %s, never another role', async username=>{
+ const s=source({...identity,username}), original=s.query.getMockImplementation()!;
+ s.query.mockImplementation(async sql=>{
+  if(sql?.includes('AS auth_schema')) {
+   expect(sql).toContain("r.rolname='cashback_staging_runtime'");
+   expect(sql).toMatch(/AND r\.rolname=current_user$/);
+   return username==='cashback_staging_runtime'?original(sql):[];
+  }
+  return original(sql);
+ });
+ const config=backendConfiguration({...staging(),DB_USER:username});
+ if(username==='cashback_staging_runtime') {await initializeBackendSource(s as any,config);expect(s.destroy).not.toHaveBeenCalled();}
+ else {await expect(initializeBackendSource(s as any,config)).rejects.toThrow('STAGING_DATABASE_IDENTITY_REFUSED');expect(s.destroy).toHaveBeenCalledTimes(1);}
 });

@@ -17,9 +17,9 @@ REVOKE ALL ON ALL SEQUENCES IN SCHEMA public,staging_meta FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public,staging_meta FROM PUBLIC;
 ALTER DEFAULT PRIVILEGES FOR ROLE cashback_staging_schema IN SCHEMA public REVOKE ALL ON TABLES FROM PUBLIC;
 ALTER DEFAULT PRIVILEGES FOR ROLE cashback_staging_schema IN SCHEMA public REVOKE ALL ON SEQUENCES FROM PUBLIC;
-ALTER DEFAULT PRIVILEGES FOR ROLE cashback_staging_schema IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+ALTER DEFAULT PRIVILEGES FOR ROLE cashback_staging_schema REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 GRANT SELECT,INSERT ON public.users TO cashback_staging_runtime;
-GRANT UPDATE(email,name,first_name,last_name,phone_e164,avatar_url,password,email_verified,email_token,email_token_expires_at) ON public.users TO cashback_staging_runtime;
+GRANT UPDATE(email,name,first_name,last_name,phone_e164,avatar_url,password,email_verified,email_token,email_token_expires_at,session_version,password_reset_digest,password_reset_expires_at,password_reset_session_version) ON public.users TO cashback_staging_runtime;
 GRANT SELECT ON public.forum_users,public.forum_topics,public.forum_posts,public.topic,public.post TO cashback_staging_runtime;
 GRANT SELECT,INSERT ON public.marketing_preferences TO cashback_staging_runtime;
 GRANT UPDATE("accountUpdates","specialOffers","partnerRecommendations","smsMarketing","smsMarketingGrantedAt","smsMarketingRevokedAt","smsMarketingConsentVersion","updatedAt") ON public.marketing_preferences TO cashback_staging_runtime;
@@ -29,3 +29,6 @@ GRANT SELECT,INSERT ON public.activity_partner_events TO cashback_staging_runtim
 GRANT USAGE ON SEQUENCE public.users_id_seq,public.marketing_preferences_id_seq TO cashback_staging_runtime;
 GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO cashback_staging_runtime;
 -- No grants on bonus_items/bonus_transfers, no finance schema, no UUID-enrollment.
+
+GRANT SELECT,INSERT,UPDATE,DELETE ON public.auth_password_mail_jobs TO cashback_staging_runtime;
+GRANT SELECT ON public.auth_password_schema TO cashback_staging_runtime;

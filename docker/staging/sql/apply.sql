@@ -9,6 +9,7 @@ SET LOCAL lock_timeout='3s';
 SET LOCAL statement_timeout='30s';
 \ir 00-preflight.sql
 \ir 10-schema.sql
+\ir 15-auth.sql
 \ir 20-runtime.sql
 \ir 30-verify.sql
 COMMIT;
