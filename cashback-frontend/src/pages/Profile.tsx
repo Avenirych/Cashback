@@ -1,5 +1,5 @@
-import { BACKEND_URL } from "../backend";
-import React, { useEffect, useState } from "react";
+import { BACKEND_URL, backendFetch } from "../backend";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useAuth } from "../context/AuthContext";
 import { useLang } from "../context/LanguageContext";
@@ -468,34 +468,43 @@ export default function Profile() {
   const { lang } = useLang();
   const t = getMessages(lang);
 
-  const [freshProfile, setFreshProfile] =
-    useState<ProfileData | null>(null);
-
-  useEffect(() => {
-    setFreshProfile(null);
-
-    if (!token) return;
-
+  const userId = user?.id;
+  type ReadState = { token: string; userId: number; status: "loading" | "success" | "error"; data: ProfileData | null };
+  const [read, setRead] = useState<ReadState | null>(null);
+  const active = useRef<AbortController | null>(null);
+  const requestProfile = useCallback(() => {
+    if (!token || userId === undefined || loading || active.current) return;
     const controller = new AbortController();
-
-    fetch(PROFILE_URL, {
+    active.current = controller;
+    setRead(previous => ({token, userId, status: "loading", data: previous?.token === token && previous.userId === userId ? previous.data : null}));
+    void backendFetch(PROFILE_URL, {
       headers: { Authorization: "Bearer " + token },
       signal: controller.signal,
     })
-      .then((response) => (
-        response.ok ? response.json() : null
-      ))
-      .then((data) => {
-        if (!controller.signal.aborted && data) {
-          setFreshProfile(data);
-        }
+      .then(async response => {
+        if (!response.ok) throw new Error("PROFILE_UNAVAILABLE");
+        const data: unknown = await response.json();
+        if (!data || typeof data !== "object" || (data as {id?: unknown}).id !== userId) throw new Error("PROFILE_UNAVAILABLE");
+        if (!controller.signal.aborted && active.current === controller) setRead({token, userId, status: "success", data: data as ProfileData});
       })
       .catch(() => {
-        // При ошибке остаются данные из контекста авторизации.
-      });
-
-    return () => controller.abort();
-  }, [token]);
+        if (!controller.signal.aborted && active.current === controller) setRead(previous => ({token, userId, status: "error", data: previous?.token === token && previous.userId === userId ? previous.data : null}));
+      }).finally(() => { if (active.current === controller) active.current = null; });
+  }, [token, userId, loading]);
+  useEffect(() => {
+    requestProfile();
+    return () => { active.current?.abort(); active.current = null; };
+  }, [requestProfile]);
+  const currentRead = read && read.token === token && read.userId === userId ? read : null;
+  const freshProfile = currentRead?.data || null;
+  const readStatus = currentRead?.status || (token ? "loading" : "idle");
+  const reliabilityCopy = {
+    en: {loading: "Updating your profile…", error: "We could not update your profile. Please try again.", stale: "Saved profile data is shown and may be out of date.", retry: "Retry"},
+    ru: {loading: "Обновляем данные профиля…", error: "Не удалось обновить профиль. Попробуйте ещё раз.", stale: "Показаны сохранённые данные профиля: они могут быть устаревшими.", retry: "Повторить"},
+    de: {loading: "Profil wird aktualisiert…", error: "Das Profil konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.", stale: "Gespeicherte Profildaten werden angezeigt und sind möglicherweise veraltet.", retry: "Erneut versuchen"},
+    fr: {loading: "Actualisation du profil…", error: "Impossible d’actualiser le profil. Veuillez réessayer.", stale: "Les données enregistrées du profil sont affichées et peuvent être obsolètes.", retry: "Réessayer"},
+  };
+  const reliability = reliabilityCopy[lang.toLowerCase() as ProfileLang] || reliabilityCopy.en;
 
   if (loading) {
     return (
@@ -540,6 +549,13 @@ export default function Profile() {
         <h1 id="profile-title">{t.title}</h1>
         {paragraphs(copy.upper)}
       </header>
+
+      <div aria-busy={readStatus === "loading"}>
+        {readStatus === "loading" && <p role="status">{reliability.loading}</p>}
+        {readStatus === "error" && <p role="alert">{reliability.error}</p>}
+        {readStatus !== "success" && <p>{reliability.stale}</p>}
+        {readStatus !== "success" && <button type="button" onClick={requestProfile} disabled={readStatus === "loading" || !token}>{reliability.retry}</button>}
+      </div>
 
       <section className="profile-section" id="profile-personal" aria-labelledby="profile-personal-title">
         <h2 id="profile-personal-title">{copy.personal}</h2>

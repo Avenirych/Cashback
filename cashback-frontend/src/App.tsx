@@ -23,6 +23,7 @@ import FAQ from "./pages/FAQ";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import CookiePolicy from "./pages/CookiePolicy";
 import Welcome from "./pages/Welcome";
+import NotFound from "./pages/NotFound";
 import AboutUs from "./pages/AboutUs";
 import Services from "./pages/Services";
 import Contacts from "./pages/Contacts";
@@ -164,7 +165,7 @@ export function AppRoutes() {
           path="/partner-not-connected"
           element={<PartnerNotConnected />}
         />
-        <Route path="*" element={<Welcome lang={L} />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
       </Suspense>
       </RouteErrorBoundary>
