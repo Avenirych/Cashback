@@ -48,6 +48,7 @@ const PasswordRecovery = lazy(() => import("./pages/PasswordRecovery"));
 const Register = lazy(() => import("./pages/Register"));
 const VerifyEmail = lazy(() => import("./pages/VerifyEmail"));
 const ModerationCenter = lazy(() => import("./pages/ModerationCenter"));
+const StagingAdminShell = lazy(() => import("./components/admin/AdminShell").then(module => ({ default: module.StagingAdminShell })));
 const ReviewHistory = lazy(() => import("./pages/ReviewHistory"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 
@@ -70,6 +71,7 @@ export function AppRoutes() {
         <Route path="/forum/reviews/new" element={<FunctionalStagingGate permission="publication"><ReviewEntry /></FunctionalStagingGate>} />
         <Route path="/forum/reviews/history" element={<ReviewHistory/>}/>
         <Route path="/forum/moderation" element={functionalStagingBuild?<FunctionalStagingGate permission="moderation"><ModerationCenter /></FunctionalStagingGate>:<ModerationPolicy />} />
+        <Route path="/admin" element={functionalStagingBuild?<StagingAdminShell key={location.key}/>:<NotFound />} />
         <Route path="/" element={<Welcome lang={L} />} />
         <Route path="/welcome" element={<Welcome lang={L} />} />
         <Route path="/product-offers" element={<ProductOffers />} />

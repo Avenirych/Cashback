@@ -2,6 +2,6 @@
   "routerVersion": "7.18.7",
   "sources": [
     {"path":"node_modules/react-router/dist/development/chunk-Z7SQORRT.mjs","sha256":"76d147db17cac0b0fdcc4f30cee61fe62b2cf65e85e36281b5b14357a46870b5"},
-    {"path":"src/App.tsx","canonicalLF":true,"sha256":"115c76d5981a551ca9320a60f8b91258bdcaa1073a2f4de31448b9a8a994bd06"}
+    {"path":"src/App.tsx","canonicalLF":true,"sha256":"03ded8f885443344e4ac11158099eb3c3a6584dce89aab7074dd1c0e68d0f67b"}
   ]
 }
