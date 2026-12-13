@@ -82,8 +82,9 @@ function SessionModeration({token,lang,embedded}:{token:string;lang:string;embed
   finally{if(readFlight.current===flight){readFlight.current=null;if(current(flight.epoch))setReading(false);}}
  },[request,token]);
  useEffect(()=>{
-  alive.current=true;generation.current++;void refresh();
-  return()=>{alive.current=false;generation.current++;for(const controller of controllers.current)controller.abort();readFlight.current=null;writeFlight.current=null;};
+  const sessionGeneration=generation,sessionControllers=controllers;
+  alive.current=true;sessionGeneration.current++;void refresh();
+  return()=>{alive.current=false;sessionGeneration.current++;for(const controller of sessionControllers.current)controller.abort();readFlight.current=null;writeFlight.current=null;};
  },[refresh]);
  const mine=read.mine.status==='ready'?read.mine.data:null,queue=read.queue.status==='ready'?read.queue.data:null;
  const disabled=busy||reading||reason.trim().length<3||reason.trim().length>2000;
