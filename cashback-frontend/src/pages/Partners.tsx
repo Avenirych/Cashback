@@ -1,24 +1,11 @@
-import { LEGACY_BACKEND_URL } from '../backend';
-import { useEffect, useState } from "react";
+import { useLang } from "../context/LanguageContext";
+import PartnerDirectoryPanel from "../components/PartnerDirectoryPanel";
+import { PartnerProvider } from "../partnerDirectory";
 
-export default function Partners() {
-  const [partners, setPartners] = useState([]);
-
-  useEffect(() => {
-    fetch(`${LEGACY_BACKEND_URL}/partners`)
-      .then(r => r.json())
-      .then(setPartners);
-  }, []);
-
-  return (
-    <div>
-      <h1>Партнёры</h1>
-      {partners.map(s => (
-        <div key={s.id}>
-          <h3>{s.name}</h3>
-          <p>Рейтинг: {s.rating}</p>
-        </div>
-      ))}
-    </div>
-  );
+// Intentionally not registered as a new route; no legacy backend request is made.
+export default function Partners({ provider }: { provider?: PartnerProvider } = {}) {
+  const { lang } = useLang();
+  return <main style={{ padding: "24px 16px", background: "linear-gradient(to bottom, #f5e8d3, #e3d2b8)", color: "#173a33" }}>
+    <PartnerDirectoryPanel lang={lang} provider={provider} />
+  </main>;
 }

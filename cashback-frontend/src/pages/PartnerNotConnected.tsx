@@ -1,10 +1,14 @@
 import React from "react";
 import {useLang} from '../context/LanguageContext';
 import {getResearchMessages} from '../researchData';
+import { Link } from 'react-router';
+import { getPartnerMessages } from '../partnerMessages';
+import PartnerDirectoryPanel from '../components/PartnerDirectoryPanel';
 
 export default function PartnerNotConnected() {
   const {lang} = useLang();
   const t = getResearchMessages(lang);
+  const partner = getPartnerMessages(lang);
   return (
     <main
       style={{
@@ -65,7 +69,7 @@ export default function PartnerNotConnected() {
           />
         </div>
 
-        <p
+        <h1
           style={{
             margin: "16px 0 0",
             fontSize: "clamp(20px, 2.8vw, 34px)",
@@ -74,7 +78,10 @@ export default function PartnerNotConnected() {
           }}
         >
           {t.partnerNotConnected}
-        </p>
+        </h1>
+        <p>{partner.explanation}</p>
+        <Link to="/shop" style={{ display: "inline-block", padding: "12px 18px", background: "#005fcc", color: "white", borderRadius: "12px", margin: "12px 0" }}>{partner.home}</Link>
+        <PartnerDirectoryPanel lang={lang} />
       </section>
     </main>
   );

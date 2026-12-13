@@ -1,5 +1,5 @@
 import React from 'react';
-import {render,screen} from '@testing-library/react';
+import {act,render,screen} from '@testing-library/react';
 import {MemoryRouter,Route,Routes} from 'react-router';
 import ResearchDirection from './ResearchDirection';
 import PartnerNotConnected from './PartnerNotConnected';
@@ -50,11 +50,11 @@ test.each(cases)('$lang: $direction.id has localised copy, ten unchanged studies
  if(lang==='DE'||lang==='FR')expect(v.container.textContent).not.toContain(getResearchMessages('EN').demoParagraphs[0]);
  if(lang==='RU')expect(v.container.textContent).not.toContain('Ожидаемые бонусы');
 });
-test.each(['RU','EN','DE','FR'])('%s localises missing categories and the disconnected-partner message including alt text',lang=>{
+test.each(['RU','EN','DE','FR'])('%s localises missing categories and the disconnected-partner message including alt text',async lang=>{
  mockLang=lang;const t=getResearchMessages(lang);
  const v=render(<MemoryRouter initialEntries={['/bonuses/research/unknown']}><Routes><Route path="/bonuses/research/:directionId" element={<ResearchDirection/>}/></Routes></MemoryRouter>);
  expect(screen.getByRole('heading')).toHaveTextContent(t.notFound);v.unmount();
- render(<PartnerNotConnected/>);expect(screen.getByText(t.partnerNotConnected)).toBeInTheDocument();
+ await act(async()=>{render(<MemoryRouter><PartnerNotConnected/></MemoryRouter>);});expect(screen.getByText(t.partnerNotConnected)).toBeInTheDocument();
  expect(screen.getByRole('img')).toHaveAttribute('alt',t.partnerNotConnected);
  expect(getResearchMessages(lang.toLowerCase()).demoTitle).toBe(t.demoTitle);
 });

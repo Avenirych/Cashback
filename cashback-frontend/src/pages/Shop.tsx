@@ -2,32 +2,12 @@ import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useAuth } from "../context/AuthContext";
 import "./Shop.css";
+import { CatalogProvider, ComputedOffer as ComputedProduct, SortMode, CATEGORY_OPTIONS, DEMO_BONUS_BALANCE as USER_BONUS_BALANCE, computeOffer, filterCatalog, sortCatalog, round2 } from "../catalog";
+import { useCatalog } from "../useCatalog";
+import { catalogCategory, catalogTitle, getCatalogMessages } from "../catalogMessages";
+import CatalogFeedback from "../components/CatalogFeedback";
 
-type SortMode = "bestPrice" | "bestDiscount" | "bestCashback" | "bestDeal";
-type Seller = "A" | "B" | "C" | "D" | "E";
 type BonusSource = "ads" | "research";
-
-interface ProductItem {
-  id: number;
-  title: string;
-  category: string;
-  seller: Seller;
-  basePrice: number;
-  discountPercent: number;
-  cashbackPercent: number;
-  qualityScore: number;
-  popularityScore: number;
-  deliveryScore: number;
-  image: string;
-}
-
-interface ComputedProduct extends ProductItem {
-  discounted: number;
-  cashbackAmount: number;
-  appliedBonus: number;
-  effectivePrice: number;
-  dealScore: number;
-}
 
 interface BonusPosition {
   id: string;
@@ -39,40 +19,7 @@ interface BonusPosition {
 
 interface ShopProps {
   lang: string;
-}
-
-const PRODUCT_IMAGE = "/assets/product-sample.png";
-const USER_BONUS_BALANCE = 240;
-
-const CATEGORY_OPTIONS = [
-  "Books",
-  "Films, TV, Music & Games",
-  "Electronics & Computers",
-  "Home, Garden & DIY",
-  "Toys, Children & Baby",
-  "Clothes, Shoes & Watches",
-  "Sports & Outdoors",
-  "Food & Grocery",
-  "Health & Beauty",
-  "Car & Motorbike",
-  "Business, Industry & Science",
-];
-
-function createRandom(seed: number) {
-  let state = seed >>> 0;
-
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return state / 4294967296;
-  };
-}
-
-function intInRange(rand: () => number, min: number, max: number) {
-  return min + Math.floor(rand() * (max - min + 1));
-}
-
-function round2(value: number) {
-  return Math.round(value * 100) / 100;
+  provider?: CatalogProvider;
 }
 
 function percentileRank(sortedAsc: number[], value: number): number {
@@ -113,36 +60,6 @@ function isExpired(s: string): boolean {
   ).getTime();
 
   return x < t;
-}
-
-function buildSeedProducts(count = 100): ProductItem[] {
-  const rand = createRandom(20261009);
-  const sellers: Seller[] = ["A", "B", "C", "D", "E"];
-
-  return Array.from({ length: count }, (_, i) => {
-    const id = i + 1;
-
-    const category =
-      CATEGORY_OPTIONS[
-        intInRange(rand, 0, CATEGORY_OPTIONS.length - 1)
-      ];
-
-    const seller = sellers[i % sellers.length];
-
-    return {
-      id,
-      title: `Sample Product #${id}`,
-      category,
-      seller,
-      basePrice: intInRange(rand, 100, 200),
-      discountPercent: intInRange(rand, 3, 20),
-      cashbackPercent: intInRange(rand, 5, 15),
-      qualityScore: intInRange(rand, 50, 100),
-      popularityScore: intInRange(rand, 35, 100),
-      deliveryScore: intInRange(rand, 40, 100),
-      image: PRODUCT_IMAGE,
-    };
-  });
 }
 
 function buildBonusPool(): BonusPosition[] {
@@ -207,13 +124,11 @@ function buildBonusPool(): BonusPosition[] {
   ];
 }
 
-export default function Shop({ lang }: ShopProps) {
+export default function Shop({ lang, provider }: ShopProps) {
   const navigate = useNavigate();
   const { user, token, loading: authLoading } = useAuth();
 
-  const [products] = useState<ProductItem[]>(
-    () => buildSeedProducts(100)
-  );
+  const { items: products, status, retry } = useCatalog(provider);
 
   const [bonusPool] = useState<BonusPosition[]>(
     () => buildBonusPool()
@@ -232,67 +147,7 @@ export default function Shop({ lang }: ShopProps) {
   const [bonusModalOpen, setBonusModalOpen] = useState(false);
   const [expandedId, setExpandedId] = useState<number | null>(null);
 
-  const t = useMemo(() => {
-    const isRu = lang.toUpperCase() === "RU";
-
-    return {
-      title: isRu ? "Магазин (Демо)" : "Shop (Demo)",
-      balance: isRu
-        ? "На вашем счету бонусов"
-        : "Your bonus balance",
-      spendBtn: isRu
-        ? "Хочу потратить на покупку бонусов"
-        : "I want to spend bonuses on purchase",
-      spendInfoTitle: isRu
-        ? "Правило применения бонусов"
-        : "Bonus usage rule",
-      spendInfoText: isRu
-        ? "Покупатель может добавить такое количество бонусов, чтобы их количество вместе с кэшбэком не превышало стоимость товара."
-        : "A buyer can apply only such bonus amount that together with cashback does not exceed product price.",
-      categories: isRu ? "Категории" : "Categories",
-      allCategories: isRu ? "Все категории" : "All categories",
-      search: isRu ? "Поиск" : "Search",
-      searchPlaceholder: isRu ? "Поиск товара..." : "Search product...",
-      sortLabel: isRu ? "Сортировать" : "Sort by",
-      sortBestPrice: isRu ? "Лучшая цена" : "Best price",
-      sortBestDiscount: isRu ? "Лучшая скидка" : "Best discount",
-      sortBestCashback: isRu ? "Лучший кэшбэк" : "Best cashback",
-      sortBestDeal: isRu
-        ? "Самая выгодная покупка"
-        : "Best overall deal",
-      basePrice: isRu ? "Базовая цена" : "Base price",
-      discount: isRu ? "Скидка" : "Discount",
-      cashback: isRu ? "Кэшбэк" : "Cashback",
-      applyBonus: isRu ? "Бонусы к применению" : "Bonuses to apply",
-      actualCashback: isRu ? "Кэшбэк факт" : "Cashback fact",
-      finalAfterReturn: isRu ? "После возврата" : "After return",
-      buy: isRu ? "Купить" : "Buy",
-      waiting: isRu ? "Подождите..." : "Please wait...",
-      noResults: isRu ? "Ничего не найдено" : "No results",
-      better: isRu ? "лучше среднего" : "above average",
-      worse: isRu ? "хуже среднего" : "below average",
-      level: isRu ? "уровень" : "level",
-      seller: isRu ? "Продавец" : "Seller",
-      detailsOpen: isRu ? "Показать детали" : "Show details",
-      detailsClose: isRu ? "Скрыть детали" : "Hide details",
-      modalTitle: isRu
-        ? "Доступные подтвержденные бонусы (реклама + исследования)"
-        : "Available confirmed bonuses (ads + research)",
-      source: isRu ? "Источник" : "Source",
-      amount: isRu ? "Количество" : "Amount",
-      expiry: isRu ? "Действует до" : "Expires at",
-      actions: isRu ? "Действия" : "Actions",
-      apply: isRu ? "Применить" : "Apply",
-      cancel: isRu ? "Отменить" : "Cancel",
-      ads: isRu ? "Реклама" : "Ads",
-      research: isRu ? "Исследования" : "Research",
-      emptyBonus: isRu
-        ? "Нет доступных подтвержденных бонусов"
-        : "No available confirmed bonuses",
-      selectedSum: isRu ? "Выбрано бонусов" : "Selected bonus sum",
-      close: isRu ? "Закрыть" : "Close",
-    };
-  }, [lang]);
+  const t = getCatalogMessages(lang);
 
   const onBuyClick = (item: ComputedProduct) => {
     if (authLoading) return;
@@ -332,70 +187,12 @@ export default function Shop({ lang }: ShopProps) {
     );
   }, [availableBonusRows, selectedBonusIds]);
 
-  const filteredBase = useMemo(() => {
-    const categoryValue =
-      selectedCategory === "All categories"
-        ? null
-        : selectedCategory;
+  const filteredBase = useMemo(() => filterCatalog(products,
+    selectedCategory === "All categories" ? null : selectedCategory, query,
+    item => `${catalogTitle(item, lang)} ${catalogCategory(item.category, lang)} ${item.title} ${item.category} ${item.seller}`),
+    [products, selectedCategory, query, lang]);
 
-    const normalizedQuery = query.trim().toLowerCase();
-
-    return products.filter((p) => {
-      const byCategory = categoryValue
-        ? p.category === categoryValue
-        : true;
-
-      const byQuery =
-        normalizedQuery.length === 0 ||
-        p.title.toLowerCase().includes(normalizedQuery) ||
-        p.category.toLowerCase().includes(normalizedQuery) ||
-        p.seller.toLowerCase().includes(normalizedQuery);
-
-      return byCategory && byQuery;
-    });
-  }, [products, selectedCategory, query]);
-
-  const computed = useMemo<ComputedProduct[]>(() => {
-    return filteredBase.map((p) => {
-      const discounted = round2(
-        p.basePrice * (1 - p.discountPercent / 100)
-      );
-
-      const cashbackAmount = round2(
-        discounted * (p.cashbackPercent / 100)
-      );
-
-      // Сохраняем существующий расчёт магазина.
-      const maxBonusAllowedByRule = Math.max(
-        0,
-        Math.floor(discounted - cashbackAmount)
-      );
-
-      const appliedBonus = Math.min(
-        selectedBonusSumRaw,
-        USER_BONUS_BALANCE,
-        maxBonusAllowedByRule
-      );
-
-      const effectivePrice = round2(
-        discounted - cashbackAmount - appliedBonus
-      );
-
-      const dealScore =
-        effectivePrice -
-        p.discountPercent * 0.6 -
-        p.cashbackPercent * 0.8;
-
-      return {
-        ...p,
-        discounted,
-        cashbackAmount,
-        appliedBonus,
-        effectivePrice,
-        dealScore,
-      };
-    });
-  }, [filteredBase, selectedBonusSumRaw]);
+  const computed = useMemo(() => filteredBase.map(item => computeOffer(item, selectedBonusSumRaw)), [filteredBase, selectedBonusSumRaw]);
 
   const averages = useMemo(() => {
     if (computed.length === 0) {
@@ -421,25 +218,7 @@ export default function Shop({ lang }: ShopProps) {
     };
   }, [computed]);
 
-  const sorted = useMemo(() => {
-    const arr = [...computed];
-
-    arr.sort((a, b) => {
-      switch (sortMode) {
-        case "bestPrice":
-          return a.effectivePrice - b.effectivePrice;
-        case "bestDiscount":
-          return b.discountPercent - a.discountPercent;
-        case "bestCashback":
-          return b.cashbackPercent - a.cashbackPercent;
-        case "bestDeal":
-        default:
-          return a.dealScore - b.dealScore;
-      }
-    });
-
-    return arr;
-  }, [computed, sortMode]);
+  const sorted = useMemo(() => sortCatalog(computed, sortMode), [computed, sortMode]);
 
   const distributions = useMemo(() => {
     const prices = computed
@@ -538,6 +317,8 @@ export default function Shop({ lang }: ShopProps) {
           </button>
         </header>
 
+        <p>{t.demo}</p>
+
         {infoOpen && (
           <div
             className="shop-modal-overlay"
@@ -558,6 +339,7 @@ export default function Shop({ lang }: ShopProps) {
             <label>{t.categories}</label>
 
             <select
+              aria-label={t.categories}
               value={selectedCategory}
               onChange={(e) =>
                 setSelectedCategory(e.target.value)
@@ -569,7 +351,7 @@ export default function Shop({ lang }: ShopProps) {
 
               {CATEGORY_OPTIONS.map((cat) => (
                 <option key={cat} value={cat}>
-                  {cat}
+                  {catalogCategory(cat, lang)}
                 </option>
               ))}
             </select>
@@ -593,6 +375,7 @@ export default function Shop({ lang }: ShopProps) {
 
             <input
               type="text"
+              aria-label={t.search}
               placeholder={t.searchPlaceholder}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -603,6 +386,7 @@ export default function Shop({ lang }: ShopProps) {
             <label>{t.sortLabel}</label>
 
             <select
+              aria-label={t.sortLabel}
               value={sortMode}
               onChange={(e) =>
                 setSortMode(e.target.value as SortMode)
@@ -711,7 +495,8 @@ export default function Shop({ lang }: ShopProps) {
           </div>
         )}
 
-        {sorted.length === 0 ? (
+        <CatalogFeedback status={status} empty={products.length === 0} lang={lang} retry={retry} />
+        {status === "ready" && products.length > 0 && (sorted.length === 0 ? (
           <p className="shop-empty">{t.noResults}</p>
         ) : (
           <section className="shop-grid">
@@ -747,12 +532,12 @@ export default function Shop({ lang }: ShopProps) {
                     <span className="seller-badge">
                       {t.seller} {item.seller}
                     </span>
-                    <img src={item.image} alt={item.title} />
+                    <img src={item.image} alt={catalogTitle(item, lang)} />
                   </div>
 
                   <div className="shop-card-main compact">
-                    <h3>{item.title}</h3>
-                    <p className="shop-category">{item.category}</p>
+                    <h3>{catalogTitle(item, lang)}</h3>
+                    <p className="shop-category">{catalogCategory(item.category, lang)}</p>
 
                     <div className="shop-stats compact">
                       <div>
@@ -926,7 +711,7 @@ export default function Shop({ lang }: ShopProps) {
               );
             })}
           </section>
-        )}
+        ))}
       </section>
     </main>
   );
