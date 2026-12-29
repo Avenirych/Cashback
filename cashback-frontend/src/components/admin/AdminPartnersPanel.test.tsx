@@ -1,0 +1,77 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import AdminPartnersPanel from './AdminPartnersPanel';
+import { adminMessages } from '../../admin/adminMessages';
+import { getPartnerMessages } from '../../partnerMessages';
+import { demoPartnerProvider, PartnerDirectory } from '../../partnerDirectory';
+import { CatalogOffer, demoCatalogProvider } from '../../catalog';
+const directory = (count = 1): PartnerDirectory => ({ partners: Array.from({ length: count }, (_, i) => ({ id: `test:p:${i}`, name: `Test partner ${i}`, status: 'demo' })), sellers: Array.from({ length: count }, (_, i) => ({ id: `test:s:${i}`, partnerId: `test:p:${i}`, name: `Test seller ${i}`, catalogSellerKey: `Seller ${i}` })) });
+const pending = () => { let resolve!: (value: PartnerDirectory) => void; const promise = new Promise<PartnerDirectory>(r => { resolve = r; }); return { promise, resolve }; };
+beforeEach(() => { global.fetch = jest.fn(); });
+afterEach(() => { expect(fetch).not.toHaveBeenCalled(); jest.restoreAllMocks(); jest.useRealTimers(); });
+test.each(['en', 'ru', 'de', 'fr'])('localized shared demo mapping, safe source labels and accessible controls (%s)', async lang => {
+  const t = adminMessages(lang), p = getPartnerMessages(lang); render(<AdminPartnersPanel lang={lang} />);
+  const table = await screen.findByRole('table', { name: t.partners.table }); expect(within(table).getAllByRole('row')).toHaveLength(6);
+  const source = await demoPartnerProvider.load(new AbortController().signal);
+  for (const seller of source.sellers) { expect(within(table).getByText(seller.id)).toBeVisible(); expect(within(table).getByText(seller.partnerId)).toBeVisible(); }
+  expect(screen.getByText(p.notice)).toBeVisible(); expect(screen.getByText(t.partners.source)).toBeVisible(); expect(screen.getByText(t.partners.readOnly)).toBeVisible();
+  expect(Object.keys(t.partners).sort()).toEqual(Object.keys(adminMessages('en').partners).sort()); expect(Object.values(t.partners).every(value => value.length > 0)).toBe(true);
+  const search = screen.getByLabelText(t.partners.search); search.focus(); expect(search).toHaveFocus();
+  expect(screen.getByRole('region', { name: t.partners.table })).toHaveAttribute('tabindex', '0'); expect(screen.queryByRole('img')).toBeNull(); expect(screen.queryByRole('link')).toBeNull(); expect(screen.getAllByRole('button')).toHaveLength(2);
+});
+test('local pagination, ID/name search and partner filter reuse loaded directory', async () => {
+  const spy = jest.spyOn(demoPartnerProvider, 'load').mockResolvedValue(directory(30)); jest.spyOn(demoCatalogProvider, 'load').mockResolvedValue([]);
+  render(<AdminPartnersPanel lang="en" />); await screen.findByRole('table'); expect(screen.getAllByRole('row')).toHaveLength(26);
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' })); expect(screen.getByText('Page: 2 / 2')).toBeVisible(); expect(screen.getAllByRole('row')).toHaveLength(6);
+  fireEvent.change(screen.getByLabelText('Filter by partner'), { target: { value: 'test:p:29' } }); expect(screen.getByText('Page: 1 / 1')).toBeVisible(); expect(screen.getByText('Test seller 29')).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Search partner or seller'), { target: { value: 'TEST:S:29' } }); expect(screen.getByText('Matching directory rows: 1')).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Search partner or seller'), { target: { value: 'no match' } }); expect(screen.getByText('No matching directory relationships.')).toBeVisible(); expect(screen.queryByRole('table')).toBeNull(); expect(spy).toHaveBeenCalledTimes(1);
+});
+test('zero, unavailable counts and unmatched catalog relationships remain distinct', async () => {
+  jest.spyOn(demoPartnerProvider, 'load').mockResolvedValue(directory()); const catalog = jest.spyOn(demoCatalogProvider, 'load').mockResolvedValue([]);
+  const view = render(<AdminPartnersPanel lang="en" />); const table = await screen.findByRole('table'); expect(within(table).getByText('0')).toBeVisible();
+  const unknown = { load: jest.fn() }; view.rerender(<AdminPartnersPanel lang="en" catalogProvider={unknown} />);
+  expect(await screen.findByText(adminMessages('en').partners.catalogUnavailable)).toBeVisible(); expect(within(screen.getByRole('table')).getByText('Unavailable')).toBeVisible(); expect(unknown.load).not.toHaveBeenCalled(); expect(catalog).toHaveBeenCalledTimes(1);
+});
+test('no sellers and empty directory do not invent records', async () => {
+  const spy = jest.spyOn(demoPartnerProvider, 'load').mockResolvedValue({ partners: directory().partners, sellers: [] }); jest.spyOn(demoCatalogProvider, 'load').mockResolvedValue([]);
+  const view = render(<AdminPartnersPanel lang="en" />); await screen.findByRole('table'); expect(screen.getByText(adminMessages('en').partners.noSellers)).toBeVisible();
+  view.unmount(); spy.mockResolvedValue({ partners: [], sellers: [] }); render(<AdminPartnersPanel lang="en" />); expect(await screen.findByText(getPartnerMessages('en').empty)).toBeVisible(); expect(screen.queryByRole('table')).toBeNull();
+});
+test.each(['en', 'ru', 'de', 'fr'])('safe localized error and read-only retry (%s)', async lang => {
+  jest.spyOn(demoPartnerProvider, 'load').mockRejectedValueOnce(Error('SECRET_RAW_ERROR')).mockResolvedValue(directory()); jest.spyOn(demoCatalogProvider, 'load').mockResolvedValue([]);
+  render(<AdminPartnersPanel lang={lang} />); expect(await screen.findByRole('alert')).toHaveTextContent(getPartnerMessages(lang).error); expect(screen.queryByText(/SECRET_RAW_ERROR/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: getPartnerMessages(lang).retry })); await screen.findByRole('table');
+});
+test('malformed directory fails closed and unknown provider is unavailable without invocation', async () => {
+  jest.spyOn(demoPartnerProvider, 'load').mockResolvedValue({ ...directory(), sellers: [{ ...directory().sellers[0], partnerId: 'missing' }] });
+  const view = render(<AdminPartnersPanel lang="en" />); await screen.findByRole('alert'); expect(screen.queryByRole('table')).toBeNull();
+  const unknown = { load: jest.fn() }; view.rerender(<AdminPartnersPanel lang="en" provider={unknown} />); expect(await screen.findByText(adminMessages('en').unavailable)).toBeVisible(); expect(unknown.load).not.toHaveBeenCalled();
+});
+test('provider replacement clears old records; stale response ignoring abort cannot repopulate', async () => {
+  const old = pending(), spy = jest.spyOn(demoPartnerProvider, 'load').mockReturnValue(old.promise);
+  const view = render(<AdminPartnersPanel lang="en" />), signal = spy.mock.calls[0][0]; expect(screen.getByRole('status')).toHaveTextContent(getPartnerMessages('en').loading);
+  view.rerender(<AdminPartnersPanel lang="en" provider={{ load: jest.fn() }} />); await screen.findByText(adminMessages('en').unavailable); expect(signal.aborted).toBe(true);
+  await act(async () => old.resolve(directory())); expect(screen.queryByRole('table')).toBeNull();
+});
+test('timeout and unmount cancel pending work and ignore late success', async () => {
+  jest.useFakeTimers(); const old = pending(), spy = jest.spyOn(demoPartnerProvider, 'load').mockReturnValue(old.promise);
+  const view = render(<AdminPartnersPanel lang="en" />); act(() => jest.advanceTimersByTime(8000)); expect(screen.getByRole('alert')).toBeVisible(); expect(spy.mock.calls[0][0].aborted).toBe(true);
+  await act(async () => old.resolve(directory())); expect(screen.queryByRole('table')).toBeNull();
+  const latest = pending(); spy.mockReturnValue(latest.promise); fireEvent.click(screen.getByRole('button', { name: 'Retry' })); const signal = spy.mock.calls[1][0]; view.unmount(); expect(signal.aborted).toBe(true); await act(async () => latest.resolve(directory()));
+});
+test('display names render as text, never markup or links', async () => {
+  const data = directory(); jest.spyOn(demoPartnerProvider, 'load').mockResolvedValue({ ...data, partners: [{ ...data.partners[0], name: '<img src=x onerror=secret>' }] }); jest.spyOn(demoCatalogProvider, 'load').mockResolvedValue([]);
+  render(<AdminPartnersPanel lang="en" />); await screen.findByRole('table'); expect(within(screen.getByRole('table')).getByText('<img src=x onerror=secret>')).toBeVisible(); expect(screen.queryByRole('img')).toBeNull(); expect(screen.queryByRole('link')).toBeNull();
+});
+test('ready data disappears immediately on source replacement', async () => {
+  jest.spyOn(demoPartnerProvider, 'load').mockResolvedValue(directory()); jest.spyOn(demoCatalogProvider, 'load').mockResolvedValue([]);
+  const view = render(<AdminPartnersPanel lang="en" />); await screen.findByRole('table');
+  view.rerender(<AdminPartnersPanel lang="en" provider={{ load: jest.fn() }} />); expect(screen.queryByRole('table')).toBeNull(); await screen.findByText(adminMessages('en').unavailable);
+});
+test('catalog-stage timeout preserves fail-closed lifecycle and rejects late projection', async () => {
+  jest.useFakeTimers(); jest.spyOn(demoPartnerProvider, 'load').mockResolvedValue(directory());
+  let resolve!: (items: readonly CatalogOffer[]) => void; const spy = jest.spyOn(demoCatalogProvider, 'load').mockReturnValue(new Promise(r => { resolve = r; }));
+  render(<AdminPartnersPanel lang="en" />); await act(async () => { await Promise.resolve(); }); expect(spy).toHaveBeenCalledTimes(1);
+  act(() => jest.advanceTimersByTime(8000)); expect(spy.mock.calls[0][0].aborted).toBe(true); expect(screen.getByRole('alert')).toBeVisible();
+  await act(async () => resolve([])); expect(screen.queryByRole('table')).toBeNull();
+});
