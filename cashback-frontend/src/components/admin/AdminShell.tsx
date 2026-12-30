@@ -7,14 +7,19 @@ import { CatalogProvider, demoCatalogProvider } from '../../catalog';
 import { catalogTitle, getCatalogMessages } from '../../catalogMessages';
 import { useCatalog } from '../../useCatalog';
 import { PartnerProvider, demoPartnerProvider } from '../../partnerDirectory';
-import PartnerDirectoryPanel from '../PartnerDirectoryPanel';
+import AdminPartnersPanel from './AdminPartnersPanel';
 import ModerationCenter from '../../pages/ModerationCenter';
 import FunctionalStagingGate, { functionalStagingBuild, permits } from '../FunctionalStagingGate';
 import DemoClosed from '../DemoClosed';
 import { FORUM_API_URL } from '../../forum';
 import './AdminShell.css';
+import AdminUsersPanel from './AdminUsersPanel';
+import { UserDirectoryProvider } from '../../admin/userDirectory';
+import AdminAuditPanel from './AdminAuditPanel';
+import { AuditDirectoryProvider } from '../../admin/auditDirectory';
+import AdminCatalogPanel from './AdminCatalogPanel';
 
-interface Props { catalogProvider?: CatalogProvider; partnerProvider?: PartnerProvider }
+interface Props { catalogProvider?: CatalogProvider; partnerProvider?: PartnerProvider; userProvider?: UserDirectoryProvider; auditProvider?: AuditDirectoryProvider }
 /** Closed staging route only; this permission is not a production administrator role. */
 export function StagingAdminShell() {
  const {user,token,loading}=useAuth();
@@ -27,16 +32,18 @@ export default function AdminShell(props: Props) {
  // Remount before rendering a new identity: no previous-session state or permission flash.
  return <SessionShell key={JSON.stringify([user?.id, user?.email, user?.email_verified, token, loading])} {...props} lang={lang}/>;
 }
-function SessionShell({ catalogProvider = demoCatalogProvider, partnerProvider = demoPartnerProvider, lang }: Props & {lang: string}) {
+function SessionShell({ catalogProvider = demoCatalogProvider, partnerProvider = demoPartnerProvider, userProvider, auditProvider, lang }: Props & {lang: string}) {
  const [section, setSection] = useState<AdminSection>('dashboard');
  const t = adminMessages(lang);
  return <main className="admin-shell"><h1>{t.title}</h1><p>{t.boundary}</p>
   <nav aria-label={t.title}>{adminSections.map((id,i)=><button type="button" key={id} aria-current={section===id?'page':undefined} onClick={()=>setSection(id)}>{t.sections[i]}</button>)}</nav>
   <section aria-label={t.sections[adminSections.indexOf(section)]}><h2>{t.sections[adminSections.indexOf(section)]}</h2>
-   {(section==='dashboard'||section==='catalog') && <CatalogRead key={section} dashboard={section==='dashboard'} provider={catalogProvider} lang={lang}/>}
-   {section==='partners' && <PartnerDirectoryPanel provider={partnerProvider} lang={lang}/>}
+   {section==='dashboard' && <CatalogRead key={section} dashboard provider={catalogProvider} lang={lang}/>}
+   {section==='catalog' && <AdminCatalogPanel provider={catalogProvider} lang={lang}/>}
+   {section==='partners' && <AdminPartnersPanel provider={partnerProvider} catalogProvider={catalogProvider} lang={lang}/>}
    {section==='moderation' && <ModerationAccess lang={lang}/>}
-   {(section==='users'||section==='audit') && <p>{t.unavailable}</p>}
+   {section==='users' && <AdminUsersPanel provider={userProvider} lang={lang}/>}
+   {section==='audit' && <AdminAuditPanel provider={auditProvider} lang={lang}/>}
   </section>
  </main>;
 }

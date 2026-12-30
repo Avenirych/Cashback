@@ -3,6 +3,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import AdminShell from './AdminShell';
 import { adminMessages } from '../../admin/adminMessages';
 import { deniedCapabilities } from '../../admin/contracts';
+import { CatalogOffer, demoCatalogProvider } from '../../catalog';
+import { demoPartnerProvider, PartnerDirectory } from '../../partnerDirectory';
 let mockAuth:any, mockLang='en';
 jest.mock('../../context/AuthContext',()=>({useAuth:()=>mockAuth}));
 jest.mock('../../context/LanguageContext',()=>({useLang:()=>({lang:mockLang})}));
@@ -10,13 +12,23 @@ jest.mock('../FunctionalStagingGate',()=>({...jest.requireActual('../FunctionalS
 jest.mock('../../pages/ModerationCenter',()=>({__esModule:true,default:()=> <p>Confirmed moderation component</p>}));
 beforeEach(()=>{mockLang='en';mockAuth={user:null,token:null,loading:false};global.fetch=jest.fn();});
 const empty={load:async()=>[]};
+afterEach(() => jest.restoreAllMocks());
 function select(name:string){fireEvent.click(screen.getByRole('button',{name}));}
+test.each(['logout','token','user','section'])('catalog pending read is cancelled on %s without stale content', async mode => {
+ mockAuth={user:{id:1,email:'synthetic@example.invalid',email_verified:true},token:'synthetic',loading:false};
+ const view=render(<AdminShell/>); await screen.findByText('100');
+ let resolve!: (items: readonly CatalogOffer[]) => void;
+ const spy=jest.spyOn(demoCatalogProvider,'load').mockImplementationOnce(() => new Promise(r => { resolve=r; }));
+ select('Catalog'); await waitFor(() => expect(spy).toHaveBeenCalledTimes(1)); const signal=spy.mock.calls[0][0];
+ if(mode==='section')select('Users');else{mockAuth=mode==='logout'?{user:null,token:null,loading:false}:mode==='token'?{...mockAuth,token:'changed'}:{...mockAuth,user:{...mockAuth.user,id:2}};view.rerender(<AdminShell/>);}
+ expect(signal.aborted).toBe(true); await act(async () => resolve([])); expect(screen.queryByRole('table',{name:adminMessages('en').catalog.table})).toBeNull(); expect(fetch).not.toHaveBeenCalled();
+});
 test.each(['ru','en','de','fr'])('six localized sections, default deny and unavailable data (%s)',async lang=>{
  mockLang=lang;const t=adminMessages(lang);render(<AdminShell catalogProvider={empty}/>);
  for(const label of t.sections)expect(screen.getByRole('button',{name:label})).toBeVisible();
  await screen.findByText(t.empty);expect(screen.getByText(t.unknown)).toBeVisible();
  select(t.sections[1]);expect(screen.getByText(t.denied)).toBeVisible();
- for(const i of [2,5]){select(t.sections[i]);expect(screen.getByText(t.unavailable)).toBeVisible();expect(screen.queryByText('0')).toBeNull();}
+ for(const i of [2,5]){select(t.sections[i]);expect(await screen.findByText(t.unavailable)).toBeVisible();expect(screen.queryByText('0')).toBeNull();}
  expect(fetch).not.toHaveBeenCalled();expect(deniedCapabilities.moderation).toBe(false);
 });
 test('confirmed zero has source/time; errors are safe and retry is read-only',async()=>{
@@ -24,13 +36,23 @@ test('confirmed zero has source/time; errors are safe and retry is read-only',as
  render(<AdminShell catalogProvider={provider}/>);expect(screen.getByRole('status')).toBeVisible();
  expect(await screen.findByRole('alert')).not.toHaveTextContent('secret');select('Retry');
  expect(await screen.findByText('0')).toBeVisible();expect(screen.getByText('CatalogProvider')).toBeVisible();
- expect(document.querySelector('time')?.getAttribute('datetime')).toMatch(/^\d{4}-/);expect(fetch).not.toHaveBeenCalled();
+ expect(screen.getByText(/^\d{4}-\d\d-\d\dT/)).toHaveAttribute('datetime',expect.stringMatching(/^\d{4}-/));expect(fetch).not.toHaveBeenCalled();
 });
 test('catalog and partners reuse demo providers without writes',async()=>{
  render(<AdminShell/>);await screen.findByText('100');select('Catalog');
- await waitFor(()=>expect(screen.getAllByRole('listitem')).toHaveLength(100));
- select('Partners');await waitFor(()=>expect(screen.getAllByRole('listitem').length).toBeGreaterThan(0));
+ await screen.findByRole('table',{name:adminMessages('en').catalog.table});
+ expect(screen.getAllByRole('row')).toHaveLength(26);expect(screen.getByText('Matching offers: 100')).toBeVisible();
+ select('Partners');await screen.findByRole('table',{name:adminMessages('en').partners.table});expect(screen.getAllByRole('row')).toHaveLength(6);
  expect(fetch).not.toHaveBeenCalled();expect(screen.queryByRole('button',{name:/buy|purchase/i})).toBeNull();
+});
+
+test.each(['logout','token','user','section'])('partners pending read is cancelled on %s without cross-section leakage', async mode => {
+ mockAuth={user:{id:1,email:'synthetic@example.invalid',email_verified:true},token:'synthetic',loading:false};
+ let resolve!: (value: PartnerDirectory) => void;
+ const spy=jest.spyOn(demoPartnerProvider,'load').mockReturnValue(new Promise(r => { resolve=r; }));
+ const view=render(<AdminShell catalogProvider={empty}/>);select('Partners');await waitFor(()=>expect(spy).toHaveBeenCalledTimes(1)); const signal=spy.mock.calls[0][0];
+ if(mode==='section')select('Catalog');else{mockAuth=mode==='logout'?{user:null,token:null,loading:false}:mode==='token'?{...mockAuth,token:'changed'}:{...mockAuth,user:{...mockAuth.user,id:2}};view.rerender(<AdminShell catalogProvider={empty}/>);}
+ expect(signal.aborted).toBe(true);await act(async()=>resolve({partners:[],sellers:[]}));expect(screen.queryByRole('table',{name:adminMessages('en').partners.table})).toBeNull();expect(fetch).not.toHaveBeenCalled();
 });
 test('protected component mounts only after session-bound server permission',async()=>{
  mockAuth={user:{id:1,email:'one@example.invalid',email_verified:true},token:'synthetic',loading:false};
@@ -74,5 +96,44 @@ test.each(['unverified','ordinary','wrong-user','missing-grant'])('%s identity c
  render(<AdminShell catalogProvider={empty}/>);select('Moderation');
  await waitFor(()=>expect(screen.getByText(adminMessages('en').denied)).toBeVisible());
  expect(screen.queryByText('Confirmed moderation component')).toBeNull();
- if(mode==='ordinary'||mode==='unverified')expect(fetch).not.toHaveBeenCalled();
+ expect(fetch).toHaveBeenCalledTimes(mode==='ordinary'||mode==='unverified'?0:1);
+});
+
+test('users directory reuses injected read-only list and detail without permission inference', async () => {
+ const syntheticUser={id:7,emailVerified:true,accountStatus:'active' as const};
+ const userProvider={source:'mock' as const,list:jest.fn().mockResolvedValue({status:'ready',data:{items:[syntheticUser],nextCursor:null}}),detail:jest.fn().mockResolvedValue({status:'ready',data:syntheticUser})};
+ render(<AdminShell catalogProvider={empty} userProvider={userProvider}/>);select('Users');
+ fireEvent.click(await screen.findByRole('button',{name:'User details 7'}));
+ await waitFor(()=>expect(userProvider.detail).toHaveBeenCalledWith(7,expect.any(AbortSignal)));
+ expect(fetch).not.toHaveBeenCalled();select('Audit');expect(await screen.findByText(adminMessages('en').unavailable)).toBeVisible();
+});
+
+test.each(['logout','token','user','section'])('users pending read is cancelled on %s and late data cannot reappear',async mode=>{
+ mockAuth={user:{id:1,email:'synthetic@example.invalid',email_verified:true},token:'synthetic',loading:false};
+ let resolve!:(value:any)=>void;
+ const userProvider={source:'mock' as const,list:jest.fn().mockReturnValue(new Promise(r=>{resolve=r;})),detail:jest.fn()};
+ const view=render(<AdminShell catalogProvider={empty} userProvider={userProvider}/>);select('Users');
+ await waitFor(()=>expect(userProvider.list).toHaveBeenCalledTimes(1));const signal=userProvider.list.mock.calls[0][1];
+ if(mode==='section')select('Audit');else{mockAuth=mode==='logout'?{user:null,token:null,loading:false}:mode==='token'?{...mockAuth,token:'changed'}:{...mockAuth,user:{...mockAuth.user,id:2}};view.rerender(<AdminShell catalogProvider={empty} userProvider={userProvider}/>);}
+ expect(signal.aborted).toBe(true);
+ await act(async()=>resolve({status:'ready',data:{items:[{id:7,emailVerified:true,accountStatus:'active'}],nextCursor:null}}));
+ expect(screen.queryByRole('table',{name:'User directory'})).toBeNull();expect(fetch).not.toHaveBeenCalled();
+});
+
+test('audit provider is injected independently and Users-to-Audit transitions clear both sections', async () => {
+ const auditEvent={id:'9',actorId:1,action:'users:update' as const,target:'user' as const,targetId:7,reason:'access_review' as const,result:'denied' as const,time:'2026-12-28T00:00:00.000Z',requestId:'12345678-1234-4123-8123-123456789abc'};
+ const auditProvider={source:'mock' as const,list:jest.fn().mockResolvedValue({status:'ready',data:{items:[auditEvent],nextCursor:null}})};
+ const userProvider={source:'mock' as const,list:jest.fn().mockResolvedValue({status:'ready',data:{items:[{id:7,emailVerified:true,accountStatus:'active'}],nextCursor:null}}),detail:jest.fn()};
+ render(<AdminShell catalogProvider={empty} userProvider={userProvider} auditProvider={auditProvider}/>);select('Users');await screen.findByRole('table',{name:'User directory'});
+ select('Audit');expect(await screen.findByRole('table',{name:'Audit events'})).toBeVisible();expect(screen.queryByRole('table',{name:'User directory'})).toBeNull();
+ select('Users');expect(await screen.findByRole('table',{name:'User directory'})).toBeVisible();expect(screen.queryByRole('table',{name:'Audit events'})).toBeNull();expect(fetch).not.toHaveBeenCalled();
+});
+
+test.each(['logout','token','user','section'])('audit pending read is cancelled on %s without cross-section leakage',async mode=>{
+ mockAuth={user:{id:1,email:'synthetic@example.invalid',email_verified:true},token:'synthetic',loading:false};
+ let resolve!:(value:any)=>void;const auditProvider={source:'mock' as const,list:jest.fn().mockReturnValue(new Promise(r=>{resolve=r;}))};
+ const view=render(<AdminShell catalogProvider={empty} auditProvider={auditProvider}/>);select('Audit');await waitFor(()=>expect(auditProvider.list).toHaveBeenCalledTimes(1));const signal=auditProvider.list.mock.calls[0][1];
+ if(mode==='section')select('Users');else{mockAuth=mode==='logout'?{user:null,token:null,loading:false}:mode==='token'?{...mockAuth,token:'changed'}:{...mockAuth,user:{...mockAuth.user,id:2}};view.rerender(<AdminShell catalogProvider={empty} auditProvider={auditProvider}/>);}
+ expect(signal.aborted).toBe(true);await act(async()=>resolve({status:'ready',data:{items:[],nextCursor:null}}));
+ expect(screen.queryByText(adminMessages('en').audit.empty)).toBeNull();expect(fetch).not.toHaveBeenCalled();
 });

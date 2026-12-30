@@ -6,4 +6,19 @@
 .admin-shell section { padding: 20px; border-radius: 12px; background: #f4f7fc; overflow-wrap: anywhere; }
 .admin-shell dl { display: grid; grid-template-columns: minmax(90px, 1fr) 2fr; gap: 8px; }
 .admin-shell dd { margin: 0; }
+.admin-user-filters { display: flex; flex-wrap: wrap; gap: 16px; margin-block: 16px; }
+.admin-user-filters label { display: flex; flex-direction: column; gap: 6px; }
+.admin-user-filters input, .admin-user-filters select { font: inherit; max-width: 100%; padding: 8px; }
+.admin-user-table { overflow-x: auto; }
+.admin-user-table table { width: 100%; border-collapse: collapse; text-align: start; }
+.admin-user-table th, .admin-user-table td { padding: 10px; border-bottom: 1px solid #b6c1d1; text-align: start; }
+.admin-users button:disabled { cursor: default; opacity: .6; }
+.admin-audit button:disabled { cursor: default; opacity: .6; }
+.admin-catalog button:disabled { cursor: default; opacity: .6; }
+.admin-catalog nav span { align-self: center; }
+.admin-partners button:disabled { cursor: default; opacity: .6; }
+.admin-partners nav span { align-self: center; }
+.admin-partners input:focus-visible, .admin-partners select:focus-visible { outline: 3px solid #ba6c00; outline-offset: 3px; }
+.admin-audit td:last-child { overflow-wrap: anywhere; min-width: 9em; }
+.admin-users input:focus-visible, .admin-users select:focus-visible, .admin-user-table:focus-visible, .admin-users h3:focus { outline: 3px solid #ba6c00; outline-offset: 3px; }
 @media (max-width: 600px) { .admin-shell { padding: 12px; } .admin-shell nav button { flex: 1 1 40%; } .admin-shell dl { display: block; } .admin-shell dd { margin-bottom: 12px; } }
