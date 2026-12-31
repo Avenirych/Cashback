@@ -1,6 +1,7 @@
 import React from 'react';
+import userEvent from '@testing-library/user-event';
 import {render,screen,fireEvent,waitFor,act} from '@testing-library/react';
-import {MemoryRouter,Routes,Route,useLocation} from 'react-router';
+import {MemoryRouter,useLocation} from 'react-router';
 import Header from './Header';
 import SiteSearch, {getPublicSearchPages} from './SiteSearch';
 let mockLanguage='ru';
@@ -10,7 +11,8 @@ const pages=[{path:'/faq',title:'Часто задаваемые вопросы'
 function Location(){return <span data-testid="location">{useLocation().pathname+useLocation().search}</span>}
 beforeEach(()=>{mockLanguage='ru';global.fetch=jest.fn().mockResolvedValue({ok:true,json:async()=>pages});});
 function setup(entry='/',header=false){return render(<MemoryRouter initialEntries={[entry]}>{header?<Header/>:<SiteSearch resultsPage/>}<Location/></MemoryRouter>)}
-test.each(['button','enter'])('header %s submission navigates to editable search results',async(method)=>{await act(async()=>{setup('/',true);});const input=screen.getByPlaceholderText('Поиск по сайту');fireEvent.change(input,{target:{value:'кешбэк'}});if(method==='button')fireEvent.click(screen.getByRole('button',{name:'Найти'}));else fireEvent.submit(input.closest('form')!);expect(screen.getByTestId('location')).toHaveTextContent('/search?q=');expect(screen.getByRole('link',{name:'О нас'})).toBeInTheDocument();expect(screen.getByRole('button',{name:'Вход / Регистрация'})).toBeInTheDocument();});
+test.each([['ru','Результаты поиска'],['en','Search results'],['de','Suchergebnisse'],['fr','Résultats de recherche']])('%s results heading is localized',async(lang,title)=>{mockLanguage=lang;await act(async()=>{setup('/search?q=faq');});expect(screen.getByRole('heading',{level:1,name:title})).toBeInTheDocument();});
+test.each(['button','enter'])('header %s submission navigates to editable search results',async(method)=>{await act(async()=>{setup('/',true);});const input=screen.getByPlaceholderText('Поиск по сайту');fireEvent.change(input,{target:{value:'кешбэк'}});if(method==='button')fireEvent.click(screen.getByRole('button',{name:'Найти'}));else userEvent.type(input,'{enter}');expect(screen.getByTestId('location')).toHaveTextContent('/search?q=');expect(screen.getByRole('link',{name:'О нас'})).toBeInTheDocument();expect(screen.getByRole('button',{name:'Вход / Регистрация'})).toBeInTheDocument();});
 test('English header labels',async()=>{mockLanguage='en';await act(async()=>{setup('/',true);});expect(screen.getByPlaceholderText('Search the site')).toBeInTheDocument();expect(screen.getByRole('button',{name:'Search'})).toBeInTheDocument();});
 test('direct search route displays indexed content excerpts and safe links',async()=>{setup('/search?q=retention');const link=await screen.findByRole('link',{name:/Privacy|Политика/});expect(link).toHaveAttribute('href','/privacy');expect(link).toHaveTextContent('retention');});
 test('Russian content search and editing query',async()=>{setup('/search?q=Свяжитесь');expect(await screen.findByRole('link',{name:/Часто/})).toHaveAttribute('href','/faq');fireEvent.change(screen.getByRole('searchbox'),{target:{value:'zzzznomatch'}});expect(screen.getByText('Ничего не найдено')).toBeInTheDocument();});

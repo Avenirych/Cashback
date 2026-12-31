@@ -3,11 +3,13 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useAuth } from "../context/AuthContext";
 import {reviewIntent} from '../reviewReturn';
+import {useAuthReturn} from '../authReturn';
 import {reviewCopy} from '../components/ReviewsCarousel';
 
 export default function VerifyEmail({ lang }: { lang: string }) {
-  const { verifyEmail, checkVerification, resendVerification, user, loading } = useAuth();
+  const { verifyEmail, checkVerification, resendVerification, user, loading, token: authToken } = useAuth();
   const [params] = useSearchParams();
+  const returnFlow = useAuthReturn("verify", null, {user, token: authToken, loading});
   const [token] = useState(() => params.get("token") || "");
   const [status, setStatus] = useState<"loading" | "success" | "error">(token ? "loading" : "error");
   const [email, setEmail] = useState(user?.email || "");
@@ -22,11 +24,14 @@ export default function VerifyEmail({ lang }: { lang: string }) {
     window.history.replaceState(window.history.state, "", window.location.pathname);
     if (loading) return;
     let active = true;
-    if (!attempt.current) attempt.current = verifyEmail(token).catch(async () => {
+    if (!attempt.current) {
+      const completeReturn = returnFlow.begin();
+      attempt.current = verifyEmail(token).catch(async () => {
       // A failed response is not proof that the one-time operation failed.
       // Only the authenticated profile may establish this session's status.
       if (!user?.id || !(await checkVerification(user.id))) throw new Error("Verification not confirmed");
-    });
+      }).then(() => {if (!completeReturn()) throw new Error("Session changed");}, error => {completeReturn(false); throw error;});
+    }
     attempt.current.then(() => { if (active) setStatus("success"); }, () => { if (active) setStatus("error"); });
     return () => { active = false; };
     // StrictMode reuses the same in-flight promise; never replay a token.
@@ -40,8 +45,13 @@ export default function VerifyEmail({ lang }: { lang: string }) {
       if (resend) {
         await resendVerification(email || user?.email || "");
         setNotice(t.noticeSent);
-      } else if (await checkVerification()) setStatus("success");
-      else setNotice(t.notVerified);
+      } else {
+        const completeReturn = returnFlow.begin();
+        try { const verified = await checkVerification(); const current = completeReturn(verified); if (verified) { if (current) setStatus("success"); } else setNotice(t.notVerified); }
+        catch (error) { completeReturn(false); throw error; }
+        return;
+      }
+
     } catch { setNotice(t.requestFailed); }
     finally { setBusy(false); }
   };
@@ -53,6 +63,7 @@ export default function VerifyEmail({ lang }: { lang: string }) {
         <h1>{t.successTitle}</h1>
         <p>{t.successContinue}</p>
         <Link style={button} to="/profile">{t.profile}</Link>
+        {returnFlow.path?.startsWith('/shop?product=') && user?.email_verified && <p><Link style={button} to={returnFlow.path} onClick={event=>{if(!returnFlow.consume())event.preventDefault();}}>{t.catalog}</Link></p>}
         {continueReview&&<p><Link style={button} to={continueReview}>{reviewCopy(lang)?.leave}</Link></p>}
       </>}
       {status === "error" && !loading && !success && <>

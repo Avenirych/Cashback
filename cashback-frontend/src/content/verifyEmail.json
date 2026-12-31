@@ -14,7 +14,8 @@
     "waiting": "Подождите…",
     "resend": "Отправить письмо ещё раз",
     "login": "Войти в аккаунт",
-    "home": "На главную"
+    "home": "На главную",
+    "catalog": "Вернуться к выбранному товару"
   },
   "en": {
     "noticeSent": "If verification is needed, an email will be sent. Check spam too. Wait a minute before requesting another.",
@@ -31,7 +32,8 @@
     "waiting": "Please wait…",
     "resend": "Resend email",
     "login": "Log in",
-    "home": "Home"
+    "home": "Home",
+    "catalog": "Return to selected product"
   },
   "de": {
     "noticeSent": "Falls das Konto noch bestätigt werden muss, wird eine E-Mail gesendet. Prüfen Sie auch den Spamordner. Warten Sie eine Minute, bevor Sie eine weitere Nachricht anfordern.",
@@ -48,7 +50,8 @@
     "waiting": "Bitte warten…",
     "resend": "E-Mail erneut senden",
     "login": "Anmelden",
-    "home": "Startseite"
+    "home": "Startseite",
+    "catalog": "Zum ausgewählten Produkt"
   },
   "fr": {
     "noticeSent": "Si le compte doit encore être confirmé, un e-mail sera envoyé. Vérifiez aussi les courriers indésirables. Attendez une minute avant de demander un nouvel envoi.",
@@ -65,6 +68,7 @@
     "waiting": "Veuillez patienter…",
     "resend": "Renvoyer l’e-mail",
     "login": "Se connecter",
-    "home": "Accueil"
+    "home": "Accueil",
+    "catalog": "Revenir au produit sélectionné"
   }
 }

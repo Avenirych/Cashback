@@ -8,13 +8,14 @@ import { LoginFailure, LoginFailureKind } from "../loginErrors";
 import messages from "../content/loginMessages.json";
 import {passwordText} from "../passwordApi";
 import "./Login.css";
+import {clearAuthReturn, requestedAuthReturn, useAuthReturn} from "../authReturn";
 
 export default function Login({ lang }: { lang: string; onLangChange: (lang: string) => void }) {
-  const { login, isEmailVerificationPending } = useAuth();
+  const { login, isEmailVerificationPending, user, token, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const nextValue = new URLSearchParams(location.search).get("next");
-  const reviewNext = nextValue === "/forum/reviews/new" || nextValue === "/forum" ? nextValue : null;
+  const nextValue = requestedAuthReturn(location.search);
+  const returnFlow = useAuthReturn("login", nextValue, {user, token, loading: authLoading});
   const language = lang.toLowerCase() as keyof typeof messages;
   const t = messages[language] || messages.en;
   const [form, setForm] = useState({ email: "", password: "" });
@@ -22,12 +23,16 @@ export default function Login({ lang }: { lang: string; onLangChange: (lang: str
   const [emailError, setEmailError] = useState<"email" | "emailLong" | null>(null);
   const [loading, setLoading] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
+  const [destination, setDestination] = useState<string | null>(null);
   const inFlight = useRef(false);
   const errorRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (error) errorRef.current?.focus(); }, [error]);
   useEffect(() => {
-    if (signedIn) navigate(isEmailVerificationPending ? "/verify-email" : reviewNext || "/", { replace: true });
-  }, [signedIn, isEmailVerificationPending, reviewNext, navigate]);
+    if (signedIn) {
+      if (!isEmailVerificationPending) clearAuthReturn();
+      navigate(isEmailVerificationPending ? "/verify-email" : destination || "/", { replace: true });
+    }
+  }, [signedIn, isEmailVerificationPending, destination, navigate]);
   const validationError = (email: string) => email.trim().length > 320 ? "emailLong" as const : "email" as const;
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -35,8 +40,11 @@ export default function Login({ lang }: { lang: string; onLangChange: (lang: str
     if (!validateEmail(form.email).valid) { setEmailError(validationError(form.email)); return; }
     if (!form.password.trim()) return;
     inFlight.current = true; setError(null); setEmailError(null); setLoading(true);
-    try { await login(form); setSignedIn(true); }
+    const wanted = returnFlow.path;
+    const completeReturn = returnFlow.begin();
+    try { await login(form); if (completeReturn()) { setDestination(wanted); setSignedIn(true); } }
     catch (failure) {
+      completeReturn(false);
       setError(failure instanceof LoginFailure ? failure.kind : failure instanceof TypeError ? "network" : "unknown");
     } finally { inFlight.current = false; setLoading(false); }
   };
@@ -68,7 +76,7 @@ export default function Login({ lang }: { lang: string; onLangChange: (lang: str
             <button type="submit" disabled={loading || !valid}>{loading ? t.loading : t.submit}</button>
           </form>
           <div className="login-recovery"><Link to="/forgot-password">{passwordText(lang).forgot}</Link></div>
-          <p className="login-register">{t.noAccount}{" "}<Link to={reviewNext ? "/register?next=" + encodeURIComponent(reviewNext) : "/register"}>{t.register}</Link></p>
+          <p className="login-register">{t.noAccount}{" "}<Link to={returnFlow.path ? "/register?next=" + encodeURIComponent(returnFlow.path) : "/register"}>{t.register}</Link></p>
         </div>
         <aside className="login-illustration" aria-hidden="true"><MoneyTree/></aside>
       </div>

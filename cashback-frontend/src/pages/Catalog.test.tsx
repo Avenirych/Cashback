@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import Shop from './Shop';
 import ProductOffers from './ProductOffers';
 import { CatalogOffer, CatalogProvider } from '../catalog';
@@ -26,6 +26,46 @@ beforeEach(() => {
   jest.spyOn(global, 'fetch').mockRejectedValue(new Error('Unexpected API use'));
 });
 afterEach(() => { expect(global.fetch).not.toHaveBeenCalled(); jest.restoreAllMocks(); });
+
+function RestoreLink({search}: {search: string}) { const navigate=useNavigate(); return <button onClick={()=>navigate('/shop'+search)}>Restore product</button>; }
+function returning(source: CatalogProvider, search='?product=1', lang='en') {
+ return <MemoryRouter initialEntries={['/shop'+search]}><LanguageProvider><Shop provider={source} lang={lang}/><RestoreLink search="?product=2"/><Location/></LanguageProvider></MemoryRouter>;
+}
+test('product return reveals a filtered product, opens detail, focuses it and consumes the URL once',async()=>{
+ const loading=deferred();render(returning({load:()=>loading.promise}));
+ await act(async()=>loading.resolve(items));
+ await screen.findByText('Selected product opened.');
+ const first=screen.getByRole('article',{name:'Sample Product #1'});expect(first).toHaveFocus();expect(within(first).getByRole('button',{name:'Hide details'})).toHaveAttribute('aria-expanded','true');
+ await waitFor(()=>expect(screen.getByTestId('route')).not.toHaveTextContent('product='));expect(screen.getByTestId('route')).toHaveTextContent('/shop');
+ fireEvent.change(screen.getByLabelText('Categories'),{target:{value:'Books'}});
+ fireEvent.change(screen.getByLabelText('Search'),{target:{value:'Sample Product #1'}});
+ fireEvent.click(screen.getByText('Restore product'));
+ await waitFor(()=>expect(screen.getByRole('article',{name:'Sample Product #2'})).toHaveFocus());
+ expect(screen.getByLabelText('Search')).toHaveValue('');expect(screen.getByLabelText('Categories')).toHaveValue('All categories');
+ const second=screen.getByRole('article',{name:'Sample Product #2'});fireEvent.click(within(second).getByRole('button',{name:'Hide details'}));
+ fireEvent.change(screen.getByLabelText('Search'),{target:{value:'Sample'}});expect(within(second).getByRole('button',{name:'Show details'})).toHaveAttribute('aria-expanded','false');
+});
+test.each([['?product=01','Invalid product link.'],['?product=1&product=2','Invalid product link.'],['?product=999','Requested product was not found.']])('explicit product refusal %s',async(search,text)=>{
+ render(returning(provider,search));await screen.findByText(text);expect(screen.queryByRole('button',{name:'Hide details'})).toBeNull();
+});
+test('ambiguous identities cannot restore a product',async()=>{
+ render(returning({load:async()=>[item,item]}));await screen.findByText('Product identity is ambiguous.');expect(screen.queryByRole('region',{name:'Sample Product #1'})).toBeNull();
+});
+test('late obsolete provider cannot restore an old product; retry retains the requested identity',async()=>{
+ const old=deferred();const view=render(returning({load:()=>old.promise}));
+ const fresh={load:jest.fn().mockRejectedValueOnce(Error('offline')).mockResolvedValue([item])};view.rerender(returning(fresh));
+ await screen.findByRole('alert');fireEvent.click(screen.getByRole('button',{name:'Retry'}));await screen.findByText('Selected product opened.');
+ await act(async()=>old.resolve([{...item,id:99}]));expect(screen.getByRole('article',{name:'Sample Product #1'})).toHaveFocus();expect(screen.queryByRole('article',{name:'Sample Product #99'})).toBeNull();
+});
+test.each(['ru','en','de','fr'])('%s dialogs have names, close/Escape, focus containment and restoration',async lang=>{
+ const t=getCatalogMessages(lang);const view=render(returning(provider,'',lang));await screen.findByText(t.demo);
+ const opener=screen.getByRole('button',{name:t.spendBtn});opener.focus();fireEvent.click(opener);
+ const dialog=screen.getByRole('dialog',{name:t.spendInfoTitle}),close=within(dialog).getByRole('button',{name:t.close});expect(close).toHaveFocus();
+ fireEvent.keyDown(close,{key:'Tab',shiftKey:true});expect(close).toHaveFocus();fireEvent.keyDown(close,{key:'Tab'});expect(close).toHaveFocus();
+ fireEvent.keyDown(close,{key:'Escape'});expect(screen.queryByRole('dialog')).toBeNull();expect(opener).toHaveFocus();
+ const bonus=screen.getByRole('button',{name:'0 GBP'});bonus.focus();fireEvent.click(bonus);const bonusDialog=screen.getByRole('dialog',{name:t.modalTitle});fireEvent.click(within(bonusDialog).getByRole('button',{name:t.close}));expect(bonus).toHaveFocus();
+ opener.focus();fireEvent.click(opener);view.unmount();const outside=document.createElement('button');document.body.append(outside);outside.focus();expect(outside).toHaveFocus();outside.remove();
+});
 
 test.each(['shop', 'offers'] as const)('%s supports loading, safe error, retry and empty provider states', async page => {
   const pending = deferred();
@@ -60,11 +100,11 @@ test.each(['shop', 'offers'] as const)('%s aborts on unmount and ignores late pr
 });
 test('both views show exactly the same offer and monetary calculations', async () => {
   const source = { load: async () => [item] };
-  const shop = render(tree('shop', source));
+  const view = render(tree('shop', source));
   await screen.findByText('Sample Product #1');
   const card = screen.getByRole('article');
   for (const value of ['125', '12%', '7.5%', '8.25', '101.75']) expect(within(card).getByText(value)).toBeVisible();
-  expect(screen.getByText(/Demonstration only/)).toBeVisible(); shop.unmount();
+  expect(screen.getByText(/Demonstration only/)).toBeVisible(); view.unmount();
   render(tree('offers', source)); await screen.findByRole('table');
   const row = screen.getAllByRole('row')[1];
   for (const value of ['Sample Product #1', 'Seller A', '125', '12%', '7.5%', '110', '8.25', '101.75']) expect(within(row).getByRole('cell', { name: value })).toBeVisible();
@@ -131,7 +171,7 @@ test('demo bonus selection changes only the displayed calculation, not account b
     render(tree('shop', { load: async () => [item] }));
     await screen.findByText('Sample Product #1');
     fireEvent.click(screen.getByRole('button', { name: '0 GBP' }));
-    const row = screen.getByText('AD-1001').closest('tr')!;
+    const row = screen.getByRole('row',{name:/AD-1001/});
     fireEvent.click(within(row).getByRole('button', { name: 'Apply' }));
     expect(within(row).getByRole('button', { name: 'Apply' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
