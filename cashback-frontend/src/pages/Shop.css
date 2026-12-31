@@ -429,3 +429,7 @@
   box-shadow: 0 0 0 1px rgba(225, 6, 44, 0.18) inset;
 }
 }
+.shop-page :focus-visible, .shop-card:focus {
+  outline: 3px solid #005fcc;
+  outline-offset: 3px;
+}

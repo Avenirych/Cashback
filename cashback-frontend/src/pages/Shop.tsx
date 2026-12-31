@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from "react";
-import { useNavigate } from "react-router";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
+import { productIdentity } from '../authReturn';
 import { useAuth } from "../context/AuthContext";
 import "./Shop.css";
 import { CatalogProvider, ComputedOffer as ComputedProduct, SortMode, CATEGORY_OPTIONS, DEMO_BONUS_BALANCE as USER_BONUS_BALANCE, computeOffer, filterCatalog, sortCatalog, round2 } from "../catalog";
@@ -8,6 +9,38 @@ import { catalogCategory, catalogTitle, getCatalogMessages } from "../catalogMes
 import CatalogFeedback from "../components/CatalogFeedback";
 
 type BonusSource = "ads" | "research";
+
+function ShopDialog({title, closeLabel, close, children, wide = false}: {title: string; closeLabel: string; close: () => void; children: React.ReactNode; wide?: boolean}) {
+  const dialog = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(close); closeRef.current = close;
+  useLayoutEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const node = dialog.current!;
+    const focusable = () => Array.from(node.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]'));
+    focusable()[0]?.focus();
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeRef.current(); }
+      if (event.key === 'Tab') {
+        const controls = focusable(), first = controls[0], last = controls[controls.length - 1];
+        if (!first) { event.preventDefault(); node.focus(); }
+        else if (event.shiftKey && (document.activeElement === first || !node.contains(document.activeElement))) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && (document.activeElement === last || !node.contains(document.activeElement))) { event.preventDefault(); first.focus(); }
+      }
+    };
+    const focus = (event: FocusEvent) => { if (!node.contains(event.target as Node)) (focusable()[0] || node).focus(); };
+    document.addEventListener('keydown', key); document.addEventListener('focusin', focus);
+    return () => {
+      document.removeEventListener('keydown', key); document.removeEventListener('focusin', focus);
+      if (opener?.isConnected) opener.focus();
+      else document.querySelector<HTMLElement>('.shop-page h1')?.focus();
+    };
+  }, []);
+  return <div className="shop-modal-overlay" onClick={event=>{if(event.target===event.currentTarget)close();}}>
+    <div className={'shop-modal' + (wide ? ' bonus-modal-wide' : '')} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={dialog}>
+      <h2>{title}</h2><button type="button" onClick={close}>{closeLabel}</button>{children}
+    </div>
+  </div>;
+}
 
 interface BonusPosition {
   id: string;
@@ -126,6 +159,7 @@ function buildBonusPool(): BonusPosition[] {
 
 export default function Shop({ lang, provider }: ShopProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, token, loading: authLoading } = useAuth();
 
   const { items: products, status, retry } = useCatalog(provider);
@@ -148,6 +182,40 @@ export default function Shop({ lang, provider }: ShopProps) {
   const [expandedId, setExpandedId] = useState<number | null>(null);
 
   const t = getCatalogMessages(lang);
+  const restorationCopy = {
+    ru: {invalid: 'Некорректная ссылка на товар.', missing: 'Запрошенный товар не найден.', ambiguous: 'Идентификатор товара неоднозначен.', restored: 'Выбранный товар открыт.'},
+    en: {invalid: 'Invalid product link.', missing: 'Requested product was not found.', ambiguous: 'Product identity is ambiguous.', restored: 'Selected product opened.'},
+    de: {invalid: 'Ungültiger Produktlink.', missing: 'Das angeforderte Produkt wurde nicht gefunden.', ambiguous: 'Die Produktkennung ist nicht eindeutig.', restored: 'Ausgewähltes Produkt geöffnet.'},
+    fr: {invalid: 'Lien de produit invalide.', missing: 'Le produit demandé est introuvable.', ambiguous: 'L’identifiant du produit est ambigu.', restored: 'Produit sélectionné ouvert.'},
+  };
+  const restoredText = restorationCopy[lang.toLowerCase() as keyof typeof restorationCopy] || restorationCopy.en;
+  const [restore, setRestore] = useState<'invalid' | 'missing' | 'ambiguous' | 'restored' | null>(null);
+  const [focusProduct, setFocusProduct] = useState<number | null>(null);
+  const restoredQuery = useRef<string | null>(null);
+  useEffect(() => {
+    if (location.pathname !== '/shop') return;
+    if (!location.search) { restoredQuery.current = null; return; }
+    const key = location.key + location.search;
+    if (restoredQuery.current === key) return;
+    const id = productIdentity(location.search);
+    if (id === null) {
+      restoredQuery.current = key; setRestore('invalid'); setFocusProduct(null);
+      navigate({pathname: location.pathname, search: '', hash: location.hash}, {replace: true}); return;
+    }
+    if (status !== 'ready') return;
+    restoredQuery.current = key;
+    const matches = products.filter(item => item.id === id);
+    if (matches.length !== 1) { setRestore(matches.length ? 'ambiguous' : 'missing'); setExpandedId(null); setFocusProduct(null); }
+    else {
+      setSelectedCategory('All categories'); setQuery(''); setExpandedId(id); setFocusProduct(id); setRestore('restored');
+    }
+    navigate({pathname: location.pathname, search: '', hash: location.hash}, {replace: true});
+  }, [location.search, location.key, location.pathname, location.hash, navigate, products, status]);
+  useLayoutEffect(() => {
+    if (focusProduct === null) return;
+    const destination = document.getElementById('shop-product-' + focusProduct);
+    if (destination) { destination.focus(); setFocusProduct(null); }
+  }, [focusProduct]);
 
   const onBuyClick = (item: ComputedProduct) => {
     if (authLoading) return;
@@ -301,7 +369,7 @@ export default function Shop({ lang, provider }: ShopProps) {
       <section className="shop-container">
         <header className="shop-header">
           <div className="shop-title-wrap">
-            <h1>{t.title}</h1>
+            <h1 tabIndex={-1}>{t.title}</h1>
 
             <div className="shop-balance-line">
               {t.balance}: <strong>{USER_BONUS_BALANCE}</strong>
@@ -311,27 +379,19 @@ export default function Shop({ lang, provider }: ShopProps) {
           <button
             type="button"
             className="shop-bonus-btn"
-            onClick={() => setInfoOpen(true)}
+            onClick={() => {setBonusModalOpen(false); setInfoOpen(true);}}
           >
             {t.spendBtn}
           </button>
         </header>
 
         <p>{t.demo}</p>
+        {restore && <p role="status">{restoredText[restore]}</p>}
 
         {infoOpen && (
-          <div
-            className="shop-modal-overlay"
-            onClick={() => setInfoOpen(false)}
-          >
-            <div
-              className="shop-modal"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <h2>{t.spendInfoTitle}</h2>
+          <ShopDialog title={t.spendInfoTitle} closeLabel={t.close} close={() => setInfoOpen(false)}>
               <p>{t.spendInfoText}</p>
-            </div>
-          </div>
+          </ShopDialog>
         )}
 
         <section className="shop-toolbar">
@@ -363,7 +423,7 @@ export default function Shop({ lang, provider }: ShopProps) {
             <button
               type="button"
               className="bonus-input-like"
-              onClick={() => setBonusModalOpen(true)}
+              onClick={() => {setInfoOpen(false); setBonusModalOpen(true);}}
               title={t.modalTitle}
             >
               {selectedBonusSumRaw} GBP
@@ -405,15 +465,7 @@ export default function Shop({ lang, provider }: ShopProps) {
         </section>
 
         {bonusModalOpen && (
-          <div
-            className="shop-modal-overlay"
-            onClick={() => setBonusModalOpen(false)}
-          >
-            <div
-              className="shop-modal bonus-modal-wide"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <h2>{t.modalTitle}</h2>
+          <ShopDialog wide title={t.modalTitle} closeLabel={t.close} close={() => setBonusModalOpen(false)}>
 
               {availableBonusRows.length === 0 ? (
                 <p>{t.emptyBonus}</p>
@@ -483,16 +535,8 @@ export default function Shop({ lang, provider }: ShopProps) {
                   <strong>{selectedBonusSumRaw} GBP</strong>
                 </div>
 
-                <button
-                  type="button"
-                  className="shop-bonus-btn"
-                  onClick={() => setBonusModalOpen(false)}
-                >
-                  {t.close}
-                </button>
               </div>
-            </div>
-          </div>
+          </ShopDialog>
         )}
 
         <CatalogFeedback status={status} empty={products.length === 0} lang={lang} retry={retry} />
@@ -527,6 +571,9 @@ export default function Shop({ lang, provider }: ShopProps) {
                 <article
                   className="shop-card compact"
                   key={item.id}
+                  id={'shop-product-' + item.id}
+                  tabIndex={-1}
+                  aria-label={catalogTitle(item, lang)}
                 >
                   <div className="shop-card-image-wrap compact">
                     <span className="seller-badge">
@@ -618,6 +665,8 @@ export default function Shop({ lang, provider }: ShopProps) {
                     <button
                       type="button"
                       className="details-toggle"
+                      aria-expanded={isExpanded}
+                      aria-controls={isExpanded ? 'shop-details-' + item.id : undefined}
                       onClick={() =>
                         setExpandedId(
                           isExpanded ? null : item.id
@@ -630,7 +679,7 @@ export default function Shop({ lang, provider }: ShopProps) {
                     </button>
 
                     {isExpanded && (
-                      <div className="details-tray">
+                      <div className="details-tray" id={'shop-details-' + item.id} role="region" aria-label={catalogTitle(item, lang)}>
                         {selectedMetricKey !== "price" && (
                           <div className="bar-row compact-row">
                             <span>

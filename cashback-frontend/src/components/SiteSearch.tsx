@@ -143,7 +143,7 @@ export default function SiteSearch({ resultsPage = false }: { resultsPage?: bool
 
   return (
     <div className={resultsPage ? "site-search site-search-page" : "site-search"} ref={root} role="search">
-      {resultsPage && <h1>{language === "ru" ? "Результаты поиска" : "Search results"}</h1>}
+      {resultsPage && <h1>{({ru: "Результаты поиска", en: "Search results", de: "Suchergebnisse", fr: "Résultats de recherche"}[language] || "Search results")}</h1>}
       <form className="site-search-form" onSubmit={(event) => {
         event.preventDefault();
         if (query.trim()) navigate(`/search?q=${encodeURIComponent(query.trim())}`);

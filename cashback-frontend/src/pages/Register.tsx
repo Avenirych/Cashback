@@ -18,57 +18,15 @@ import { translations } from "../i18n";
 import { localTestMailboxEnabled, LOCAL_TEST_MAILBOX_URL } from "../localTestMailbox";
 import { validateEmail } from "../utils/emailValidator";
 import {rememberReviewIntent} from '../reviewReturn';
+import { requestedAuthReturn, useAuthReturn } from '../authReturn';
+import verificationCopy from '../content/verifyEmail.json';
+export {safeReturnPath} from '../authReturn';
 
 const PENDING_VERIFICATION_KEY = "cashback_pending_verification";
-const RETURN_PATH_KEY = "cashback_post_auth_next";
+
 
 interface PendingVerification extends RegisterResult {
   email: string;
-}
-
-/**
- * Разрешаем возвращаться только в разделы магазина и бонусов.
- * Внешние адреса и произвольные маршруты не принимаем.
- */
-export function safeReturnPath(value: string | null): string | null {
-  if (
-    !value ||
-    !value.startsWith("/") ||
-    value.startsWith("//") ||
-    value.includes("\\") ||
-    value.split("").some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)
-  ) {
-    return null;
-  }
-
-  try {
-    const url = new URL(value, window.location.origin);
-
-    if (url.origin !== window.location.origin) {
-      return null;
-    }
-
-    const allowed =
-      url.pathname === "/forum/reviews/new" ||
-      url.pathname === "/forum" ||
-      url.pathname === "/shop" ||
-      url.pathname === "/bonuses" ||
-      url.pathname.startsWith("/bonuses/");
-
-    if (!allowed) return null;
-
-    return `${url.pathname}${url.search}${url.hash}`;
-  } catch {
-    return null;
-  }
-}
-
-function readSavedReturnPath(): string | null {
-  try {
-    return safeReturnPath(sessionStorage.getItem(RETURN_PATH_KEY));
-  } catch {
-    return null;
-  }
 }
 
 function readPendingVerification(): PendingVerification | null {
@@ -162,19 +120,18 @@ export default function Register({
     checkVerification,
     user,
     loading: authLoading,
+    token,
   } = useAuth();
 
   const navigate = useNavigate();
   const location = useLocation();
 
-  const requestedReturnPath = safeReturnPath(
-    new URLSearchParams(location.search).get("next")
-  );
+  const requestedReturnPath = requestedAuthReturn(location.search);
 
-  const [savedReturnPath] = useState(readSavedReturnPath);
+  const returnFlow = useAuthReturn('register', requestedReturnPath, {user, token, loading: authLoading});
 
   const returnPath =
-    requestedReturnPath ?? savedReturnPath ?? "/profile";
+    returnFlow.path ?? "/profile";
 
   const loginPath =
     returnPath === "/profile"
@@ -211,14 +168,7 @@ export default function Register({
     if (!requestedReturnPath) return;
     if(requestedReturnPath==='/forum/reviews/new')rememberReviewIntent();
 
-    try {
-      sessionStorage.setItem(
-        RETURN_PATH_KEY,
-        requestedReturnPath
-      );
-    } catch {
-      // Возврат по query-параметру продолжает работать.
-    }
+
   }, [requestedReturnPath]);
 
   useEffect(() => {
@@ -226,7 +176,7 @@ export default function Register({
 
     try {
       sessionStorage.removeItem(PENDING_VERIFICATION_KEY);
-      sessionStorage.removeItem(RETURN_PATH_KEY);
+
     } catch {
       // Ошибка хранилища не блокирует переход.
     }
@@ -286,6 +236,7 @@ export default function Register({
     if (!isFormValid) { setError(language === "RU" ? "Проверьте имя, фамилию, телефон и требования к паролю." : ui("Check names, phone and password requirements.")); return; }
     setBusy(true);
 
+    const completeReturn = returnFlow.begin();
     try {
       const result = await register({
         name: `${form.firstName.trim()} ${form.lastName.trim()}`,
@@ -295,6 +246,7 @@ export default function Register({
         password: form.password,
       });
 
+      if (!completeReturn()) return;
       const pendingVerification: PendingVerification = {
         ...result,
         email: form.email.trim().toLowerCase(),
@@ -310,6 +262,7 @@ export default function Register({
       // Не пропускаем подтверждение почты.
       // Переход для подтверждённого аккаунта выполняется ниже.
     } catch (err) {
+      completeReturn(false);
       setError(
         err instanceof Error ? err.message : t.loginRegister
       );
@@ -321,11 +274,14 @@ export default function Register({
   const handleCheck = async () => {
     if (busy) return;
     setBusy(true); setError(""); setResendMessage("");
+    const completeReturn = returnFlow.begin();
     try {
-      if (!await checkVerification()) setResendMessage(language === "RU"
+      const verified = await checkVerification();
+      completeReturn(verified);
+      if (!verified) setResendMessage(language === "RU"
         ? "Почта ещё не подтверждена. Откройте письмо и нажмите ссылку подтверждения."
         : ui("Your email is not verified yet. Open the confirmation link in your email."));
-    } catch { setError(language === "RU" ? "Не удалось проверить статус. Попробуйте позже или войдите в аккаунт." : ui("Could not check verification. Retry later or log in.")); }
+    } catch { completeReturn(false); setError(language === "RU" ? "Не удалось проверить статус. Попробуйте позже или войдите в аккаунт." : ui("Could not check verification. Retry later or log in.")); }
     finally { setBusy(false); }
   };
 
@@ -395,6 +351,7 @@ export default function Register({
       <h1>{language === "RU" ? "Электронная почта подтверждена!" : ui("Email verified!")}</h1>
       <p>{language === "RU" ? "Перейдите в профиль и завершите регистрацию." : ui("Continue to your profile to complete registration.")}</p>
       <Link to="/profile" style={{...buttonStyle, display: "inline-block", textDecoration: "none"}}>{language === "RU" ? "Перейти в профиль" : ui("Continue to profile")}</Link>
+      {returnFlow.path?.startsWith('/shop?product=') && <p><Link to={returnFlow.path} onClick={event => {if (!returnFlow.consume()) event.preventDefault();}}>{(verificationCopy[language.toLowerCase() as keyof typeof verificationCopy] || verificationCopy.en).catalog}</Link></p>}
     </section>;
   }
 
