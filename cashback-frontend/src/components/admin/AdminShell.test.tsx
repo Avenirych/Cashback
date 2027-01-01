@@ -1,14 +1,25 @@
 import React from 'react';
+import { MemoryRouter } from 'react-router';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import AdminShell from './AdminShell';
 import { adminMessages } from '../../admin/adminMessages';
 import { deniedCapabilities } from '../../admin/contracts';
 import { CatalogOffer, demoCatalogProvider } from '../../catalog';
 import { demoPartnerProvider, PartnerDirectory } from '../../partnerDirectory';
+import { StagingAdminShell } from './AdminShell';
+import { syntheticAdminFixture } from '../../admin/catalogDirectory';
 let mockAuth:any, mockLang='en';
 jest.mock('../../context/AuthContext',()=>({useAuth:()=>mockAuth}));
 jest.mock('../../context/LanguageContext',()=>({useLang:()=>({lang:mockLang})}));
-jest.mock('../FunctionalStagingGate',()=>({...jest.requireActual('../FunctionalStagingGate'),functionalStagingBuild:true}));
+jest.mock('../FunctionalStagingGate',()=>{
+ const oldStaging=process.env.REACT_APP_STAGING,oldWorkflows=process.env.REACT_APP_STAGING_WORKFLOWS,oldApi=process.env.REACT_APP_API_BASE;
+ process.env.REACT_APP_STAGING='true';process.env.REACT_APP_STAGING_WORKFLOWS='synthetic-v1';process.env.REACT_APP_API_BASE='/api';
+ const actual=jest.requireActual('../FunctionalStagingGate');
+ if(oldStaging===undefined)delete process.env.REACT_APP_STAGING;else process.env.REACT_APP_STAGING=oldStaging;
+ if(oldWorkflows===undefined)delete process.env.REACT_APP_STAGING_WORKFLOWS;else process.env.REACT_APP_STAGING_WORKFLOWS=oldWorkflows;
+ if(oldApi===undefined)delete process.env.REACT_APP_API_BASE;else process.env.REACT_APP_API_BASE=oldApi;
+ return {__esModule:true,...actual};
+});
 jest.mock('../../pages/ModerationCenter',()=>({__esModule:true,default:()=> <p>Confirmed moderation component</p>}));
 beforeEach(()=>{mockLang='en';mockAuth={user:null,token:null,loading:false};global.fetch=jest.fn();});
 const empty={load:async()=>[]};
@@ -136,4 +147,26 @@ test.each(['logout','token','user','section'])('audit pending read is cancelled 
  if(mode==='section')select('Users');else{mockAuth=mode==='logout'?{user:null,token:null,loading:false}:mode==='token'?{...mockAuth,token:'changed'}:{...mockAuth,user:{...mockAuth.user,id:2}};view.rerender(<AdminShell catalogProvider={empty} auditProvider={auditProvider}/>);}
  expect(signal.aborted).toBe(true);await act(async()=>resolve({status:'ready',data:{items:[],nextCursor:null}}));
  expect(screen.queryByText(adminMessages('en').audit.empty)).toBeNull();expect(fetch).not.toHaveBeenCalled();
+});
+test('source selection is explicit, default DEMO remains intact and sections reuse synthetic projection',async()=>{
+ render(<AdminShell/>);select('Catalog');await screen.findByRole('table',{name:adminMessages('en').catalog.table});
+ expect(screen.getByLabelText('Data source')).toHaveValue('demo');fireEvent.change(screen.getByLabelText('Data source'),{target:{value:'synthetic'}});
+ expect(await screen.findByRole('table',{name:'Synthetic catalog'})).toBeVisible();expect(screen.queryByText(adminMessages('en').catalog.source)).toBeNull();
+ select('Partners');expect(await screen.findByRole('table',{name:'Synthetic source diagnostics'})).toBeVisible();expect(fetch).not.toHaveBeenCalled();
+});
+test.each(['logout','token','user','section'])('synthetic pending read clears on %s and ignores late settlement',async mode=>{
+ mockAuth={user:{id:1,email:'one@example.invalid',email_verified:true},token:'synthetic',loading:false};
+ const source=syntheticAdminFixture(Date.UTC(2027,0,1,12));let resolve!:(v:unknown)=>void;
+ const pending={...source,provider:{kind:'synthetic-snapshot' as const,read:jest.fn(()=>new Promise(r=>{resolve=r;}))}} as unknown as typeof source;
+ const view=render(<AdminShell syntheticSource={pending}/>);select('Catalog');fireEvent.change(screen.getByLabelText('Data source'),{target:{value:'synthetic'}});
+ if(mode==='section')select('Users');else{mockAuth=mode==='logout'?{user:null,token:null,loading:false}:mode==='token'?{...mockAuth,token:'changed'}:{...mockAuth,user:{...mockAuth.user,id:2}};view.rerender(<AdminShell syntheticSource={pending}/>);}
+ await act(async()=>resolve(source.provider.read(source.referenceTime)));expect(screen.queryByRole('table',{name:'Synthetic catalog'})).toBeNull();expect(screen.queryByText('Synthetic product')).toBeNull();
+});
+test.each(['anonymous','ordinary','unverified','denied','allowed'] as const)('staging route source selector requires existing capability gate: %s',async mode=>{
+ mockAuth=mode==='anonymous'?{user:null,token:null,loading:false}:{user:{id:1,email:mode==='ordinary'?'person@example.com':'one@example.invalid',email_verified:mode!=='unverified'},token:'synthetic',loading:false};
+ (fetch as jest.Mock).mockResolvedValue({ok:true,json:async()=>({profile:'synthetic-v1',userId:1,permissions:{moderation:mode==='allowed'}})});
+ render(<MemoryRouter><StagingAdminShell/></MemoryRouter>);
+ if(mode==='allowed'){await screen.findByRole('button',{name:'Catalog'});select('Catalog');}
+ await waitFor(()=>expect(fetch).toHaveBeenCalledTimes(['denied','allowed'].includes(mode)?1:0));
+ expect(screen.queryByRole('button',{name:'Catalog'})!==null).toBe(mode==='allowed');expect(screen.queryByLabelText('Data source')!==null).toBe(mode==='allowed');
 });

@@ -1,6 +1,7 @@
 import { CatalogProvider } from '../catalog';
 import { commercialOperationsEnabled, demoPartnerProvider, Partner, PartnerDirectory, PartnerProvider, PartnerSeller, resolveCatalogSeller, validatePartnerDirectory } from '../partnerDirectory';
 import { CatalogObservation, catalogObservation, readAdminCatalog } from './catalogDirectory';
+import type { SyntheticView } from '../partnerIntegration/providerContracts';
 
 /** A local, nonpersistent observation of the existing demo sources, not a commercial inventory receipt. */
 export interface PartnerObservation {
@@ -62,4 +63,9 @@ export async function readAdminPartners(provider: PartnerProvider, catalogProvid
   catch { if (signal.aborted) throw new Error('ADMIN_PARTNERS_CANCELLED'); }
   if (signal.aborted) throw new Error('ADMIN_PARTNERS_CANCELLED');
   return { status: 'ready', data: partnerObservation({ source: 'demoPartnerProvider', observedAt, directory, catalog }) };
+}
+/** Filter only the source-bound projection; unknown attribution stays outside source rows. */
+export function syntheticPartnerRows(view: SyntheticView, search: string, sourceId: string) {
+  return view.admin.sources.filter(row => (!sourceId || row.sourceId === sourceId) &&
+    [row.sourceId, row.source.namespace, row.source.partnerId].some(value => value.toLowerCase().includes(search.trim().toLowerCase())));
 }

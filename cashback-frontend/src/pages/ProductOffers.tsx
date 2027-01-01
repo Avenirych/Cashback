@@ -4,8 +4,14 @@ import { useCatalog } from "../useCatalog";
 import { useLang } from "../context/LanguageContext";
 import { catalogTitle, getCatalogMessages } from "../catalogMessages";
 import CatalogFeedback from "../components/CatalogFeedback";
+import { SyntheticStorefront } from './Shop';
+import type { StorefrontSource } from '../partnerIntegration/storefrontProvider';
 
-export default function ProductOffers({ provider }: { provider?: CatalogProvider } = {}) {
+export default function ProductOffers({provider,source}:{provider?:CatalogProvider;source?:StorefrontSource}={}) {
+  const {lang}=useLang();
+  return source&&source.kind!=='demo'?<SyntheticStorefront source={source} lang={lang} offers/>:<DemoProductOffers provider={source?.kind==='demo'?(source.provider??provider):provider}/>;
+}
+function DemoProductOffers({ provider }: { provider?: CatalogProvider }) {
   const { lang } = useLang();
   const t = getCatalogMessages(lang);
   const { items, status, retry } = useCatalog(provider);

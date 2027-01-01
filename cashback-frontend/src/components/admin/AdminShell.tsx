@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useLang } from '../../context/LanguageContext';
 import { adminSections, AdminSection, SectionStatus, ConfirmedMetric } from '../../admin/contracts';
-import { adminMessages } from '../../admin/adminMessages';
+import { adminMessages, syntheticAdminMessages } from '../../admin/adminMessages';
+import { SyntheticAdminSource, syntheticAdminFixture } from '../../admin/catalogDirectory';
 import { CatalogProvider, demoCatalogProvider } from '../../catalog';
 import { catalogTitle, getCatalogMessages } from '../../catalogMessages';
 import { useCatalog } from '../../useCatalog';
@@ -19,7 +20,7 @@ import AdminAuditPanel from './AdminAuditPanel';
 import { AuditDirectoryProvider } from '../../admin/auditDirectory';
 import AdminCatalogPanel from './AdminCatalogPanel';
 
-interface Props { catalogProvider?: CatalogProvider; partnerProvider?: PartnerProvider; userProvider?: UserDirectoryProvider; auditProvider?: AuditDirectoryProvider }
+interface Props { catalogProvider?: CatalogProvider; partnerProvider?: PartnerProvider; userProvider?: UserDirectoryProvider; auditProvider?: AuditDirectoryProvider; syntheticSource?:SyntheticAdminSource }
 /** Closed staging route only; this permission is not a production administrator role. */
 export function StagingAdminShell() {
  const {user,token,loading}=useAuth();
@@ -32,15 +33,20 @@ export default function AdminShell(props: Props) {
  // Remount before rendering a new identity: no previous-session state or permission flash.
  return <SessionShell key={JSON.stringify([user?.id, user?.email, user?.email_verified, token, loading])} {...props} lang={lang}/>;
 }
-function SessionShell({ catalogProvider = demoCatalogProvider, partnerProvider = demoPartnerProvider, userProvider, auditProvider, lang }: Props & {lang: string}) {
+function SessionShell({ catalogProvider = demoCatalogProvider, partnerProvider = demoPartnerProvider, userProvider, auditProvider, syntheticSource, lang }: Props & {lang: string}) {
  const [section, setSection] = useState<AdminSection>('dashboard');
+ const [source,setSource]=useState('demo');
+ // Fixed synthetic fixture clock, deliberately independent of wall time and rerenders.
+ const fixture=useMemo(()=>syntheticAdminFixture(Date.UTC(2027,0,1,12)),[]);
+ const synthetic=source==='synthetic'?(syntheticSource??fixture):undefined,s=syntheticAdminMessages(lang);
  const t = adminMessages(lang);
  return <main className="admin-shell"><h1>{t.title}</h1><p>{t.boundary}</p>
   <nav aria-label={t.title}>{adminSections.map((id,i)=><button type="button" key={id} aria-current={section===id?'page':undefined} onClick={()=>setSection(id)}>{t.sections[i]}</button>)}</nav>
   <section aria-label={t.sections[adminSections.indexOf(section)]}><h2>{t.sections[adminSections.indexOf(section)]}</h2>
+   {(section==='catalog'||section==='partners')&&<div className="admin-user-filters"><label>{s.source}<select value={source} onChange={e=>setSource(e.target.value)}><option value="demo">{s.demo}</option><option value="synthetic">{s.synthetic}</option></select></label></div>}
    {section==='dashboard' && <CatalogRead key={section} dashboard provider={catalogProvider} lang={lang}/>}
-   {section==='catalog' && <AdminCatalogPanel provider={catalogProvider} lang={lang}/>}
-   {section==='partners' && <AdminPartnersPanel provider={partnerProvider} catalogProvider={catalogProvider} lang={lang}/>}
+   {section==='catalog' && <AdminCatalogPanel provider={catalogProvider} synthetic={synthetic} lang={lang}/>}
+   {section==='partners' && <AdminPartnersPanel provider={partnerProvider} catalogProvider={catalogProvider} synthetic={synthetic} lang={lang}/>}
    {section==='moderation' && <ModerationAccess lang={lang}/>}
    {section==='users' && <AdminUsersPanel provider={userProvider} lang={lang}/>}
    {section==='audit' && <AdminAuditPanel provider={auditProvider} lang={lang}/>}

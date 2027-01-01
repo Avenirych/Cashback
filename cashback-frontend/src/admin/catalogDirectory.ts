@@ -1,4 +1,9 @@
 import { CatalogOffer, CatalogProvider, CATEGORY_OPTIONS, computeOffer, demoCatalogProvider, PRODUCT_IMAGE } from '../catalog';
+import { useEffect, useState } from 'react';
+import { createSyntheticReadProvider, SyntheticReadProvider, SyntheticView } from '../partnerIntegration/providerContracts';
+import { createImportScope, finishImport, startImport } from '../partnerIntegration/importReceipt';
+import { syntheticPolicy, syntheticSnapshot, syntheticSource } from '../partnerIntegration/syntheticAdapter';
+import { ProjectedOffer } from '../partnerIntegration/catalogProjection';
 
 /** Local observation metadata, not a partner inventory receipt or a new product store.
  * EUR follows the existing shared demo storefront convention; offers have no currency field.
@@ -46,4 +51,40 @@ export async function readAdminCatalog(provider: CatalogProvider, signal: AbortS
   const items = await provider.load(signal);
   if (signal.aborted) throw new Error('ADMIN_CATALOG_CANCELLED');
   return { status: 'ready', data: catalogObservation({ source: 'demoCatalogProvider', currency: 'EUR', observedAt: new Date().toISOString(), items }) };
+}
+
+export function syntheticCatalogRows(offers: readonly ProjectedOffer[], filters: { search: string; seller: string; currency: string; sort: 'identity' | 'price' }) {
+  const rows = offers.filter(row => (!filters.currency || row.price.currency === filters.currency) && (!filters.seller || row.sellerId === filters.seller) &&
+    [row.offerId, row.sourceId, row.productId, row.sellerId, row.title, row.sellerName].some(value => value.toLowerCase().includes(filters.search.trim().toLowerCase())));
+  if (filters.sort === 'price' && !['EUR', 'GBP'].includes(filters.currency)) throw new Error('CURRENCY_REQUIRED');
+  return rows.sort((a, b) => (filters.sort === 'price' ? a.price.minorUnits - b.price.minorUnits : 0) || (a.offerId < b.offerId ? -1 : a.offerId > b.offerId ? 1 : 0));
+}
+
+/** Explicit fixture clock, never the operational clock or a live ingestion trigger. */
+export interface SyntheticAdminSource { readonly provider: SyntheticReadProvider; readonly referenceTime: number }
+export function syntheticAdminFixture(referenceTime: number): SyntheticAdminSource {
+  const started = startImport(createImportScope('admin-synthetic'), syntheticSource, { id: 'fixture-1', order: 1, referenceTime });
+  if (!started.ticket) throw new Error('SYNTHETIC_FIXTURE');
+  const result = finishImport(started.scope, started.ticket, { kind: 'snapshot', value: syntheticSnapshot(referenceTime), policy: syntheticPolicy });
+  return Object.freeze({ provider: createSyntheticReadProvider(result.scope), referenceTime });
+}
+/** Separate branch: tuple identities never pass through the legacy DEMO validator. */
+export async function readSyntheticAdmin(source: SyntheticAdminSource, signal: AbortSignal): Promise<SyntheticView> {
+  if (signal.aborted) throw new Error('CANCELLED');
+  if (source.provider.kind !== 'synthetic-snapshot') throw new Error('SYNTHETIC_PROVIDER');
+  const view = await source.provider.read(source.referenceTime);
+  if (signal.aborted) throw new Error('CANCELLED');
+  if (view.source.kind !== 'synthetic-snapshot' || view.source.live !== false || view.catalog.referenceTime !== source.referenceTime) throw new Error('SYNTHETIC_SOURCE');
+  return view;
+}
+export function useSyntheticAdmin(source: SyntheticAdminSource) {
+  const [saved, setSaved] = useState<{ source: SyntheticAdminSource; view: SyntheticView | null; failed: boolean } | null>(null);
+  useEffect(() => {
+    const controller = new AbortController(); let alive = true;
+    const timer = setTimeout(() => { controller.abort(); if (alive) setSaved({ source, view: null, failed: true }); }, 8000);
+    void readSyntheticAdmin(source, controller.signal).then(view => { if (alive && !controller.signal.aborted) setSaved({ source, view, failed: false }); })
+      .catch(() => { if (alive && !controller.signal.aborted) setSaved({ source, view: null, failed: true }); }).finally(() => clearTimeout(timer));
+    return () => { alive = false; controller.abort(); clearTimeout(timer); };
+  }, [source]);
+  return saved?.source === source ? saved : null;
 }
