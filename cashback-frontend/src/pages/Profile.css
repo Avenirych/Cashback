@@ -92,6 +92,14 @@
 .profile-container [role="dialog"] div { min-width: 0; }
 .profile-container [role="dialog"] input[type="checkbox"] { flex-shrink: 0; }
 .profile-program summary { cursor: pointer; font-weight: 700; }
+.profile-editor { margin-top: 24px; border-top: 1px solid #b8a78b; padding-top: 16px; }
+.profile-editor form { margin: 16px 0; max-width: 100%; }
+.profile-editor label { display: block; margin: 12px 0 6px; font-weight: 600; }
+.profile-editor input { width: 100%; min-width: 0; padding: 10px; border: 1px solid #8c9f98; border-radius: 6px; }
+.profile-editor input[type="file"] { white-space: normal; }
+.profile-editor-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.profile-editor [role="alert"] { color: #9d2018; }
+.profile-editor .profile-avatar { display: block; margin-bottom: 12px; }
 .profile-reward-amount { font-size: 20px; }
 .profile-demo-notice { border-left: 4px solid #f0ad4e; background: #fff8e6; }
 @media (max-width: 600px) {
