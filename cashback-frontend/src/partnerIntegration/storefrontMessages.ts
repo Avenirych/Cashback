@@ -1,0 +1,43 @@
+const copy = {
+  en: {
+    title: 'Synthetic catalog', offers: 'Synthetic product offers', classification: 'SYNTHETIC TEST DATA — offline, read-only. No live partner inventory or guaranteed commercial terms.',
+    disabled: 'Commercial actions disabled', filters: 'Synthetic offer filters', search: 'Search products or identities', seller: 'Seller', allSellers: 'All sellers', currency: 'Currency', allCurrencies: 'All currencies',
+    sort: 'Order offers', identity: 'Identity order', price: 'Price (select one currency)', cashback: 'Advertised cashback', availability: 'Availability / freshness', allStatuses: 'All statuses',
+    observed: 'Offer observation (UTC)', expiry: 'Expiry (UTC)', unknown: 'Unknown', source: 'Source / partner ID', product: 'Product ID', offer: 'Offer ID', sellerId: 'Seller ID', details: 'Offer identities',
+    empty: 'Valid empty snapshot.', noResults: 'No matching synthetic offers.', loading: 'Loading synthetic snapshot…', unavailable: 'Synthetic source unavailable. No DEMO fallback.',
+    failed: 'Synthetic import failed. Available accepted data is retained; no DEMO fallback.', error: 'Synthetic source could not be read. No DEMO fallback.',
+    retained: 'Previously accepted data', reference: 'Supplied snapshot reference (UTC)', previous: 'Previous page', next: 'Next page', pages: 'Synthetic catalog pages', page: 'Page',
+    states: { available: 'Available · current', unavailable: 'Unavailable', expired: 'Expired', stale: 'Stale', future: 'Future observation' },
+  },
+  ru: {
+    title: 'Синтетический каталог', offers: 'Синтетические предложения товаров', classification: 'СИНТЕТИЧЕСКИЕ ТЕСТОВЫЕ ДАННЫЕ — офлайн, только просмотр. Без реальных остатков партнёров и гарантированных коммерческих условий.',
+    disabled: 'Коммерческие действия отключены', filters: 'Фильтры синтетических предложений', search: 'Поиск по товарам или ID', seller: 'Продавец', allSellers: 'Все продавцы', currency: 'Валюта', allCurrencies: 'Все валюты',
+    sort: 'Порядок предложений', identity: 'По идентификатору', price: 'Цена (выберите валюту)', cashback: 'Заявленный кешбэк', availability: 'Доступность / актуальность', allStatuses: 'Все статусы',
+    observed: 'Наблюдение предложения (UTC)', expiry: 'Истечение (UTC)', unknown: 'Неизвестно', source: 'ID источника / партнёра', product: 'ID товара', offer: 'ID предложения', sellerId: 'ID продавца', details: 'Идентификаторы предложения',
+    empty: 'Корректный пустой снимок.', noResults: 'Синтетические предложения не найдены.', loading: 'Загрузка синтетического снимка…', unavailable: 'Синтетический источник недоступен. Без подмены ДЕМО.',
+    failed: 'Ошибка синтетического импорта. Доступные принятые данные сохранены; без подмены ДЕМО.', error: 'Не удалось прочитать синтетический источник. Без подмены ДЕМО.',
+    retained: 'Ранее принятые данные', reference: 'Заданное время снимка (UTC)', previous: 'Предыдущая страница', next: 'Следующая страница', pages: 'Страницы синтетического каталога', page: 'Страница',
+    states: { available: 'Доступно · актуально', unavailable: 'Недоступно', expired: 'Истекло', stale: 'Устарело', future: 'Наблюдение в будущем' },
+  },
+  de: {
+    title: 'Synthetischer Katalog', offers: 'Synthetische Produktangebote', classification: 'SYNTHETISCHE TESTDATEN — offline, nur lesend. Kein Live-Partnerbestand und keine garantierten kommerziellen Konditionen.',
+    disabled: 'Kommerzielle Aktionen deaktiviert', filters: 'Filter für synthetische Angebote', search: 'Produkte oder Identitäten suchen', seller: 'Verkäufer', allSellers: 'Alle Verkäufer', currency: 'Währung', allCurrencies: 'Alle Währungen',
+    sort: 'Angebote sortieren', identity: 'Nach Identität', price: 'Preis (eine Währung wählen)', cashback: 'Beworbenes Cashback', availability: 'Verfügbarkeit / Aktualität', allStatuses: 'Alle Status',
+    observed: 'Angebotsbeobachtung (UTC)', expiry: 'Ablauf (UTC)', unknown: 'Unbekannt', source: 'Quellen- / Partner-ID', product: 'Produkt-ID', offer: 'Angebots-ID', sellerId: 'Verkäufer-ID', details: 'Angebotsidentitäten',
+    empty: 'Gültiger leerer Snapshot.', noResults: 'Keine passenden synthetischen Angebote.', loading: 'Synthetischer Snapshot wird geladen…', unavailable: 'Synthetische Quelle nicht verfügbar. Kein DEMO-Ersatz.',
+    failed: 'Synthetischer Import fehlgeschlagen. Verfügbare akzeptierte Daten beibehalten; kein DEMO-Ersatz.', error: 'Synthetische Quelle konnte nicht gelesen werden. Kein DEMO-Ersatz.',
+    retained: 'Zuvor akzeptierte Daten', reference: 'Vorgegebene Snapshot-Zeit (UTC)', previous: 'Vorherige Seite', next: 'Nächste Seite', pages: 'Synthetische Katalogseiten', page: 'Seite',
+    states: { available: 'Verfügbar · aktuell', unavailable: 'Nicht verfügbar', expired: 'Abgelaufen', stale: 'Veraltet', future: 'Beobachtung in der Zukunft' },
+  },
+  fr: {
+    title: 'Catalogue synthétique', offers: 'Offres de produits synthétiques', classification: 'DONNÉES DE TEST SYNTHÉTIQUES — hors ligne, lecture seule. Aucun stock partenaire réel ni condition commerciale garantie.',
+    disabled: 'Actions commerciales désactivées', filters: 'Filtres des offres synthétiques', search: 'Rechercher produits ou identités', seller: 'Vendeur', allSellers: 'Tous les vendeurs', currency: 'Devise', allCurrencies: 'Toutes les devises',
+    sort: 'Ordre des offres', identity: 'Par identité', price: 'Prix (choisir une devise)', cashback: 'Cashback annoncé', availability: 'Disponibilité / fraîcheur', allStatuses: 'Tous les statuts',
+    observed: 'Observation de l’offre (UTC)', expiry: 'Expiration (UTC)', unknown: 'Inconnu', source: 'ID source / partenaire', product: 'ID produit', offer: 'ID offre', sellerId: 'ID vendeur', details: 'Identités de l’offre',
+    empty: 'Instantané vide valide.', noResults: 'Aucune offre synthétique correspondante.', loading: 'Chargement de l’instantané synthétique…', unavailable: 'Source synthétique indisponible. Aucun remplacement DÉMO.',
+    failed: 'Échec de l’import synthétique. Les données acceptées disponibles sont conservées ; aucun remplacement DÉMO.', error: 'Lecture de la source synthétique impossible. Aucun remplacement DÉMO.',
+    retained: 'Données précédemment acceptées', reference: 'Référence fournie de l’instantané (UTC)', previous: 'Page précédente', next: 'Page suivante', pages: 'Pages du catalogue synthétique', page: 'Page',
+    states: { available: 'Disponible · actuel', unavailable: 'Indisponible', expired: 'Expiré', stale: 'Périmé', future: 'Observation future' },
+  },
+};
+export const storefrontMessages = (lang: string) => copy[lang.toLowerCase() as keyof typeof copy] || copy.en;

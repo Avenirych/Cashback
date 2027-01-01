@@ -1,8 +1,13 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import AdminCatalogPanel from './AdminCatalogPanel';
 import { adminMessages } from '../../admin/adminMessages';
 import { catalogTitle, getCatalogMessages } from '../../catalogMessages';
 import { CatalogOffer, computeOffer, demoCatalogProvider, sortCatalog } from '../../catalog';
+import { syntheticAdminFixture, SyntheticAdminSource } from '../../admin/catalogDirectory';
+import { syntheticAdminMessages } from '../../admin/adminMessages';
+import { createImportScope, finishImport, startImport } from '../../partnerIntegration/importReceipt';
+import { createSyntheticReadProvider } from '../../partnerIntegration/providerContracts';
+import { syntheticPolicy, syntheticSnapshot, syntheticSource } from '../../partnerIntegration/syntheticAdapter';
 beforeEach(() => { global.fetch = jest.fn(); });
 afterEach(() => { expect(fetch).not.toHaveBeenCalled(); jest.restoreAllMocks(); jest.useRealTimers(); });
 test.each(['en', 'ru', 'de', 'fr'])('localized shared demo and accessible controls (%s)', async lang => {
@@ -51,4 +56,47 @@ test('invalid records fail closed and valid zeros remain visible after retry', a
   const retry = screen.getByRole('button', { name: 'Retry' }); retry.focus(); expect(retry).toHaveFocus(); fireEvent.click(retry);
   const table = await screen.findByRole('table'); expect(within(table).getAllByText('€0.00')).toHaveLength(2); expect(within(table).getAllByText('0%')).toHaveLength(2);
   const search = screen.getByLabelText('Search'); search.focus(); expect(search).toHaveFocus();
+});
+const ref=Date.UTC(2027,0,1,12);
+function syntheticCatalog(value:unknown=syntheticSnapshot(ref),referenceTime=ref):SyntheticAdminSource {
+ const pending=startImport(createImportScope('catalog-ui'),syntheticSource,{id:'one',order:1,referenceTime:ref});
+ const done=finishImport(pending.scope,pending.ticket!,{kind:'snapshot',value,policy:syntheticPolicy});
+ return {provider:createSyntheticReadProvider(done.scope),referenceTime};
+}
+test.each(['ru','en','de','fr'])('synthetic localization, exact money/rate and accessible non-actionable rows (%s)',async lang=>{
+ const s=syntheticAdminMessages(lang),source=syntheticAdminFixture(ref);render(<AdminCatalogPanel lang={lang} synthetic={source}/>);
+ const table=await screen.findByRole('table',{name:s.catalog});expect(screen.getByText(s.synthetic)).toBeVisible();
+ expect(table.textContent).toContain(new Intl.NumberFormat(lang,{style:'currency',currency:'GBP'}).format(123.45));
+ expect(table.textContent).toContain(new Intl.NumberFormat(lang,{style:'percent',maximumFractionDigits:2}).format(.05));
+ expect(table).toHaveTextContent(source.provider.read(ref).catalog.offers[0].offerId);expect(screen.getByLabelText(s.currency)).toBeVisible();
+ expect(screen.getByRole('region',{name:s.catalog})).toHaveAttribute('tabindex','0');expect(screen.queryByRole('link')).toBeNull();expect(screen.queryByRole('img')).toBeNull();
+ expect(Object.keys(s.state)).toEqual(Object.keys(syntheticAdminMessages('en').state));
+});
+test('currency filtering gates price sorting; search and pages reset without provider reload',async()=>{
+ const raw=syntheticSnapshot(ref),source=syntheticCatalog({...raw,offers:Array.from({length:30},(_,i)=>({...raw.offers[0],externalId:`offer-${String(i).padStart(2,'0')}`,price:{currency:i<15?'GBP':'EUR',minorUnits:100+i}}))});
+ const read=jest.fn(source.provider.read);render(<AdminCatalogPanel lang="en" synthetic={{...source,provider:{kind:'synthetic-snapshot',read}}}/>);
+ await screen.findByRole('table');expect(screen.getAllByRole('row')).toHaveLength(26);
+ expect(screen.getByRole('option',{name:'Price (select one currency)'})).toBeDisabled();fireEvent.click(screen.getByRole('button',{name:'Next page'}));expect(screen.getByText('Page: 2 / 2')).toBeVisible();
+ fireEvent.change(screen.getByLabelText('Currency'),{target:{value:'EUR'}});fireEvent.change(screen.getByLabelText('Sort by'),{target:{value:'price'}});
+ expect(screen.getByText('Page: 1 / 1')).toBeVisible();expect(screen.getAllByRole('row')).toHaveLength(16);expect(screen.getByRole('table')).not.toHaveTextContent('(GBP)');
+ fireEvent.change(screen.getByLabelText('Search identities or names'),{target:{value:'offer-29'}});expect(screen.getAllByRole('row')).toHaveLength(2);expect(read).toHaveBeenCalledTimes(1);
+});
+test.each([['current',ref,'Available'],['expired',ref+3600000,'Expired'],['stale',ref+86400000,'Stale'],['future',ref-1,'Future observation']])('synthetic %s is rendered from supplied time',async(_name,time,label)=>{
+ const raw=syntheticSnapshot(ref),source=syntheticCatalog({...raw,offers:[{...raw.offers[0],validUntil:label==='Stale'?null:raw.offers[0].validUntil}]},time as number);
+ render(<AdminCatalogPanel lang="en" synthetic={source}/>);expect(await screen.findByRole('table')).toHaveTextContent(label);
+});
+test('unavailable offers and empty snapshots stay synthetic; read failures never become DEMO',async()=>{
+ const raw=syntheticSnapshot(ref),view=render(<AdminCatalogPanel lang="en" synthetic={syntheticCatalog({...raw,offers:[{...raw.offers[0],available:false}]})}/>);
+ expect(await screen.findByRole('table')).toHaveTextContent('Unavailable');
+ view.rerender(<AdminCatalogPanel lang="en" synthetic={syntheticCatalog({...raw,sellers:[],products:[],offers:[]})}/>);expect(await screen.findByText('Valid empty')).toBeVisible();expect(screen.queryByRole('table')).toBeNull();
+ view.rerender(<AdminCatalogPanel lang="en" synthetic={{referenceTime:ref,provider:{kind:'synthetic-snapshot',read:()=>{throw Error('PRIVATE');}}}}/>);
+ expect(await screen.findByRole('alert')).not.toHaveTextContent('PRIVATE');expect(screen.queryByText(adminMessages('en').catalog.source)).toBeNull();
+});
+test('synthetic provider replacement, unmount and deadline reject late responses',async()=>{
+ jest.useFakeTimers();const original=syntheticAdminFixture(ref);let resolve!:(v:unknown)=>void;
+ const pending={referenceTime:ref,provider:{kind:'synthetic-snapshot' as const,read:jest.fn(()=>new Promise(r=>{resolve=r;}))}} as unknown as SyntheticAdminSource;
+ const view=render(<AdminCatalogPanel lang="en" synthetic={pending}/>);await act(async()=>{jest.advanceTimersByTime(8000);});expect(screen.getByRole('alert')).toBeVisible();
+ await act(async()=>resolve(original.provider.read(ref)));expect(screen.queryByRole('table')).toBeNull();
+ view.rerender(<AdminCatalogPanel lang="en" synthetic={original}/>);await waitFor(()=>expect(screen.getByRole('table')).toBeVisible());
+ view.rerender(<AdminCatalogPanel lang="en" synthetic={pending}/>);view.unmount();await act(async()=>resolve(original.provider.read(ref)));expect(screen.queryByRole('table')).toBeNull();
 });

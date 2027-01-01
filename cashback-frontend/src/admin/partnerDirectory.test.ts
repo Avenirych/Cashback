@@ -1,6 +1,8 @@
 import { partnerObservation, partnerRows, readAdminPartners } from './partnerDirectory';
 import { demoPartnerProvider, commercialOperationsEnabled, PartnerDirectory } from '../partnerDirectory';
 import { demoCatalogProvider } from '../catalog';
+import { syntheticPartnerRows } from './partnerDirectory';
+import { syntheticAdminFixture } from './catalogDirectory';
 // Synthetic boundary fixtures are test-only; runtime data always comes from the shared demo provider.
 const directory = () => ({ partners: [{ id: 'partner:one', name: 'Test partner', status: 'demo' }], sellers: [{ id: 'seller:one', partnerId: 'partner:one', name: 'Test seller', catalogSellerKey: 'A' }] });
 const observation = () => ({ source: 'demoPartnerProvider', observedAt: '2026-12-28T12:00:00.000Z', directory: directory(), catalog: null });
@@ -61,4 +63,10 @@ test('catalog failure cannot masquerade as zero and cancellation rejects late re
   jest.spyOn(demoPartnerProvider, 'load').mockResolvedValue(directory() as PartnerDirectory); jest.spyOn(demoCatalogProvider, 'load').mockRejectedValue(Error('SECRET'));
   expect(await readAdminPartners(demoPartnerProvider, demoCatalogProvider, new AbortController().signal)).toEqual({ status: 'ready', data: expect.objectContaining({ catalog: null }) });
   const controller = new AbortController(); controller.abort(); await expect(readAdminPartners(demoPartnerProvider, demoCatalogProvider, controller.signal)).rejects.toThrow('ADMIN_PARTNERS_CANCELLED');
+});
+test('synthetic directory filters exact source identities without legacy coercion',()=>{
+ const view=syntheticAdminFixture(Date.UTC(2027,0,1)).provider.read(Date.UTC(2027,0,1)),row=view.admin.sources[0];
+ expect(syntheticPartnerRows(view,'alpha',row.sourceId)).toEqual([row]);expect(syntheticPartnerRows(view,'','another')).toEqual([]);
+ expect(row.lastAcceptedRevision).toBe(1);expect(row.latestAttemptedRevision).toBe(1);expect(row.lastSuccessfulImportAt).toBeNull();
+ expect(row.lastImportOutcome?.sourceId).toBe(row.sourceId);expect(view.admin.unknownAttribution).toBeNull();
 });

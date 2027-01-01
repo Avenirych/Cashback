@@ -2,10 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { CatalogProvider, demoCatalogProvider } from '../../catalog';
 import { demoPartnerProvider, PartnerProvider } from '../../partnerDirectory';
 import { getPartnerMessages } from '../../partnerMessages';
-import { adminMessages } from '../../admin/adminMessages';
-import { PartnerObservation, PartnerRead, partnerRows, readAdminPartners } from '../../admin/partnerDirectory';
+import { adminMessages, syntheticAdminMessages } from '../../admin/adminMessages';
+import { PartnerObservation, PartnerRead, partnerRows, readAdminPartners, syntheticPartnerRows } from '../../admin/partnerDirectory';
+import { SyntheticAdminSource, useSyntheticAdmin } from '../../admin/catalogDirectory';
+import { SyntheticView } from '../../partnerIntegration/providerContracts';
 
-export default function AdminPartnersPanel({ provider = demoPartnerProvider, catalogProvider = demoCatalogProvider, lang }: { provider?: PartnerProvider; catalogProvider?: CatalogProvider; lang: string }) {
+export default function AdminPartnersPanel({synthetic,...props}:{ provider?: PartnerProvider; catalogProvider?: CatalogProvider; lang: string; synthetic?:SyntheticAdminSource }) {
+  return synthetic?<SyntheticPartners source={synthetic} lang={props.lang}/>:<DemoPartners {...props}/>;
+}
+function DemoPartners({ provider = demoPartnerProvider, catalogProvider = demoCatalogProvider, lang }: { provider?: PartnerProvider; catalogProvider?: CatalogProvider; lang: string }) {
   const t = adminMessages(lang), a = t.partners, p = getPartnerMessages(lang);
   const [attempt, setAttempt] = useState(0);
   const [saved, setSaved] = useState<{ provider: PartnerProvider; catalogProvider: CatalogProvider; attempt: number; read: PartnerRead | { status: 'error' } } | null>(null);
@@ -23,6 +28,29 @@ export default function AdminPartnersPanel({ provider = demoPartnerProvider, cat
     {read.status === 'loading' ? <p role="status">{p.loading}</p> : read.status === 'unavailable' ? <p role="status">{t.unavailable}</p> : read.status === 'error' ?
       <div role="alert">{p.error} <button type="button" onClick={() => setAttempt(n => n + 1)}>{p.retry}</button></div> : <PartnerRows key={read.data.observedAt} observation={read.data} lang={lang} />}
   </div>;
+}
+function SyntheticPartners({source,lang}:{source:SyntheticAdminSource;lang:string}) {
+  const saved=useSyntheticAdmin(source),t=adminMessages(lang),s=syntheticAdminMessages(lang);
+  return <div className="admin-partners"><p>{s.synthetic}</p>{!saved?<p role="status">{t.loading}</p>:saved.failed?<p role="alert">{t.error}</p>:saved.view&&<>
+    <p role={saved.view.status==='failed'?'alert':'status'}>{s.state[saved.view.status]}</p>
+    <SyntheticPartnerRows key={JSON.stringify([saved.view.source.scopeId,source.referenceTime])} view={saved.view} lang={lang}/></>}</div>;
+}
+function SyntheticPartnerRows({view,lang}:{view:SyntheticView;lang:string}) {
+  const t=adminMessages(lang),s=syntheticAdminMessages(lang),[search,setSearch]=useState(''),[sourceId,setSourceId]=useState(''),[page,setPage]=useState(0);
+  const rows=syntheticPartnerRows(view,search,sourceId),pages=Math.max(1,Math.ceil(rows.length/25)),current=Math.min(page,pages-1);
+  const number=(value:number|null)=>value===null?s.unknown:new Intl.NumberFormat(lang).format(value);
+  const time=(value:string|null)=>value===null?s.unknown:new Intl.DateTimeFormat(lang,{dateStyle:'short',timeStyle:'medium',timeZone:'UTC'}).format(new Date(value))+' UTC';
+  return <>{view.admin.unknownAttribution&&<p role="alert">{s.unknownSource}</p>}
+    {view.admin.sources.length===0&&view.admin.unknownAttribution===null&&<p>{s.state['never-loaded']}</p>}
+    <div className="admin-user-filters"><label>{s.search}<input value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/></label>
+      <label>{s.sourceId}<select value={sourceId} onChange={e=>{setSourceId(e.target.value);setPage(0);}}><option value="">{s.allSources}</option>{view.admin.sources.map(row=><option key={row.sourceId}>{row.sourceId}</option>)}</select></label></div>
+    <p role="status">{rows.length===0?t.empty:`${t.partners.matches}: ${number(rows.length)}`}</p>
+    {rows.length>0&&<div className="admin-user-table" role="region" aria-label={s.partners} tabIndex={0}><table><caption>{s.partners}</caption><thead><tr>{[s.sourceId,s.accepted,s.attempted,s.observed,s.outcome,s.freshness,s.counts].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{rows.slice(current*25,current*25+25).map(row=><tr key={row.sourceId}>
+      <td>{row.sourceId}<br/>{row.source.namespace} / {row.source.partnerId}</td><td>{number(row.lastAcceptedRevision)}</td><td>{number(row.latestAttemptedRevision)}</td><td>{time(row.sourceObservedAt)}</td>
+      <td>{row.lastImportOutcome?s.state[row.lastImportOutcome.outcome]:s.unknown}<br/>{s.state[row.importState]}{row.importState==='failure-with-retained-data'&&<p>{s.retained}</p>}</td>
+      <td>{s.state[row.state]} / {s.state[row.freshness]}</td><td>{row.counts===null?s.unknown:[row.counts.sellers,row.counts.products,row.counts.offers].map(number).join(' / ')}</td>
+    </tr>)}</tbody></table></div>}
+    <nav aria-label={t.partners.pagination}><button type="button" disabled={current===0} onClick={()=>setPage(n=>n-1)}>{t.catalog.previous}</button><span>{t.catalog.page}: {current+1} / {pages}</span><button type="button" disabled={current+1>=pages} onClick={()=>setPage(n=>n+1)}>{t.catalog.next}</button></nav></>;
 }
 function PartnerRows({ observation, lang }: { observation: PartnerObservation; lang: string }) {
   const t = adminMessages(lang), a = t.partners, p = getPartnerMessages(lang);

@@ -1,5 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { CatalogOffer, CatalogProvider, demoCatalogProvider } from "./catalog";
+import { readSyntheticStorefront, SyntheticStorefrontRead, SyntheticStorefrontSource } from './partnerIntegration/storefrontProvider';
+
+/** Read-only synthetic branch; legacy useCatalog and its retry contract remain unchanged. */
+export function useSyntheticStorefront(source: SyntheticStorefrontSource) {
+  const [saved, setSaved] = useState<{ source: SyntheticStorefrontSource; read: SyntheticStorefrontRead } | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const publish = (read: SyntheticStorefrontRead) => { if (!controller.signal.aborted) setSaved({ source, read }); };
+    const timer = setTimeout(() => { publish({ status: 'failed', view: null }); controller.abort(); }, 8000);
+    void readSyntheticStorefront(source, controller.signal).then(publish)
+      .catch(() => publish({ status: 'failed', view: null })).finally(() => clearTimeout(timer));
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [source]);
+  return saved?.source === source ? saved.read : { status: 'loading' as const, view: null };
+}
 
 export function useCatalog(provider: CatalogProvider = demoCatalogProvider) {
   const [attempt, setAttempt] = useState(0);

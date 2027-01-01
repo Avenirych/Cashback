@@ -433,3 +433,14 @@
   outline: 3px solid #005fcc;
   outline-offset: 3px;
 }
+.shop-synthetic-card { padding: 18px; overflow-wrap: anywhere; min-width: 0; }
+.shop-synthetic-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 325px), 1fr)); }
+.shop-synthetic-card h2 { margin-top: 0; font-size: 20px; }
+.shop-synthetic-card dl { margin: 12px 0; }
+.shop-synthetic-card dt { font-weight: 600; }
+.shop-synthetic-card dd { margin: 0 0 10px; }
+.shop-synthetic-card summary { cursor: pointer; padding: 8px 0; }
+.shop-synthetic-card button:disabled { cursor: default; opacity: .7; margin-top: 14px; }
+.shop-synthetic-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 18px; }
+.shop-synthetic-pages button { padding: 10px; font: inherit; }
+.shop-synthetic-card summary:focus-visible, .shop-synthetic-pages button:focus-visible { outline: 3px solid #ba6c00; outline-offset: 3px; }
