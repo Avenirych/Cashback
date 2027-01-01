@@ -1,8 +1,10 @@
 import profileContent from "../content/profilePresentation.json";
 import React from "react";
-import { render, screen, waitFor, act, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, act, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import Profile, { formatBalance, getMessages, messages } from "./Profile";
+import editingCopy from "../content/profileEditing.json";
+import {SyntheticProfileProvider} from "../components/ProfileEditor";
 import { useAuth } from "../context/AuthContext";
 import { LanguageProvider, useLang } from "../context/LanguageContext";
 
@@ -11,6 +13,50 @@ jest.mock("../context/AuthContext", () => ({
 }));
 
 const mockedUseAuth = useAuth as jest.Mock;
+
+test('profile editing stays unavailable without an injected synthetic provider', async () => {
+  mockAuth({user: testUser, token: 'synthetic-session'}); renderProfile();
+  await screen.findByText('We could not update your profile. Please try again.');
+  fireEvent.click(screen.getByRole('button', {name: editingCopy.en.edit}));
+  fireEvent.change(screen.getByLabelText(editingCopy.en.displayName), {target: {value: 'Draft Name'}});
+  expect(screen.getByRole('button', {name: editingCopy.en.save})).toBeDisabled();
+  fireEvent.submit(screen.getByRole('form', {name: editingCopy.en.title}));
+  await waitFor(() => expect(screen.getByTestId('profile-name')).toHaveTextContent('Anna'));
+  expect((global.fetch as jest.Mock).mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(true);
+});
+
+test('confirmed synthetic name updates the correct profile and rejects an older profile read', async () => {
+  let completeRead!: (value: unknown) => void;
+  global.fetch = jest.fn((url: string) => url.endsWith('/auth/profile') ? new Promise(resolve => {completeRead = resolve;}) : Promise.resolve({ok: false, json: async () => null})) as jest.Mock;
+  const provider: SyntheticProfileProvider = {kind: 'synthetic', saveName: jest.fn(async (id, name) => ({id, name}))};
+  mockAuth({user: testUser, token: 'synthetic-session'});
+  render(<LanguageProvider><MemoryRouter><Profile editorProvider={provider}/></MemoryRouter></LanguageProvider>);
+  fireEvent.click(screen.getByRole('button', {name: editingCopy.en.edit})); fireEvent.change(screen.getByLabelText(editingCopy.en.displayName), {target: {value: 'Confirmed Name'}});
+  fireEvent.click(screen.getByRole('button', {name: editingCopy.en.save}));
+  await waitFor(() => expect(screen.getByTestId('profile-name')).toHaveTextContent('Confirmed Name'));
+  await act(async () => completeRead({ok: true, json: async () => ({id: 1, name: 'Obsolete Name'})}));
+  expect(screen.getByTestId('profile-name')).toHaveTextContent('Confirmed Name');
+});
+
+test('logout and replacement clear pending profile drafts without publishing late success', async () => {
+  let finish!: (value: {id: number; name: string}) => void;
+  const provider: SyntheticProfileProvider = {kind: 'synthetic', saveName: jest.fn(() => new Promise(resolve => {finish = resolve;}))};
+  const tree = () => <LanguageProvider><MemoryRouter><Profile editorProvider={provider}/></MemoryRouter></LanguageProvider>;
+  mockAuth({user: testUser, token: 'synthetic-session'}); const view = render(tree());
+  fireEvent.click(screen.getByRole('button', {name: editingCopy.en.edit})); fireEvent.change(screen.getByLabelText(editingCopy.en.displayName), {target: {value: 'Stale Name'}});
+  fireEvent.click(screen.getByRole('button', {name: editingCopy.en.save}));
+  const signal = (provider.saveName as jest.Mock).mock.calls[0][2]; mockAuth(); view.rerender(tree()); expect(signal.aborted).toBe(true);
+  mockAuth({user: {...testUser, id: 2, name: 'Replacement Account'}, token: 'replacement-session'}); view.rerender(tree());
+  await act(async () => finish({id: 1, name: 'Stale Name'})); expect(screen.getByTestId('profile-name')).toHaveTextContent('Replacement Account'); expect(screen.queryByText(editingCopy.en.saved)).toBeNull();
+});
+
+test('given name, surname and phone remain read-only while display name has its own editor', async () => {
+  mockAuth({user: {...testUser, firstName: 'Given', lastName: 'Surname', phone_e164: '+442079460123'}, token: 'synthetic-session'});
+  renderProfile(); await screen.findByText('We could not update your profile. Please try again.');
+  expect(screen.getByTestId('profile-name')).toHaveTextContent('Given'); expect(screen.getByText('Surname')).toBeInTheDocument(); expect(screen.getByText('+442079460123')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', {name: editingCopy.en.edit})); expect(screen.getByLabelText(editingCopy.en.displayName)).toHaveValue('Anna');
+  expect(within(screen.getByRole('region', {name: profileContent.en.personal})).queryByRole('textbox', {name: 'Email'})).toBeNull();
+});
 
 function mockAuth(overrides: Record<string, unknown> = {}) {
   mockedUseAuth.mockReturnValue({
@@ -98,7 +144,7 @@ describe("Profile page", () => {
       expect(global.fetch).toHaveBeenCalledWith(
         "http://localhost:3001/auth/profile",
         expect.objectContaining({
-          headers: { Authorization: "Bearer " + "test-token" },
+          headers: { Authorization: "Bearer test-token" },
         })
       )
     );
@@ -247,10 +293,10 @@ describe("Wise credentials and enrollment", () => {
   });
 
   test("shows errors on blur and prevents invalid form submission", () => {
-    const { container } = renderProfile();
+    renderProfile();
     fireEvent.blur(screen.getByLabelText(messages.en.fullName));
     expect(screen.getAllByRole("alert")).toHaveLength(5);
-    fireEvent.submit(container.querySelector("form")!);
+    fireEvent.submit(screen.getByRole("form", {name: messages.en.wiseCredentials}));
     expect(localStorage.getItem("cashback_wise_data")).toBeNull();
   });
 
@@ -438,9 +484,10 @@ describe("Wise credentials and enrollment", () => {
 
   test("translates every label, option, validation message, saved and enrolled status", () => {
     renderProfile();
+    const setLanguage = switchLang;
     fillWiseForm({ email: "invalid", wiseEmail: "" });
     for (const lang of ["ru", "de", "fr", "en"] as const) {
-      act(() => switchLang(lang));
+      act(() => setLanguage(lang));
       const t = messages[lang];
       expect(screen.getByRole("group", { name: t.wiseCredentials })).toBeInTheDocument();
       for (const field of ["fullName", "email", "wiseEmail", "currency", "accountType"] as const) {
@@ -460,13 +507,13 @@ describe("Wise credentials and enrollment", () => {
     fillWiseForm();
     fireEvent.click(screen.getByRole("button", { name: messages.en.saveCredentials }));
     for (const lang of ["ru", "de", "fr", "en"] as const) {
-      act(() => switchLang(lang));
+      act(() => setLanguage(lang));
       expect(screen.getByRole("status")).toHaveTextContent(messages[lang].credentialsSaved);
       expect(screen.getByRole("button", { name: messages[lang].enroll })).toBeEnabled();
     }
     fireEvent.click(screen.getByRole("button", { name: messages.en.enroll }));
     for (const lang of ["ru", "de", "fr", "en"] as const) {
-      act(() => switchLang(lang));
+      act(() => setLanguage(lang));
       expect(screen.getByRole("status")).toHaveTextContent(messages[lang].enrolled);
       expect(screen.getByRole("status")).toHaveTextContent(messages[lang].enrollmentDate);
     }

@@ -3,12 +3,12 @@ import { useLocation, useNavigate } from "react-router";
 import { productIdentity } from '../authReturn';
 import { useAuth } from "../context/AuthContext";
 import "./Shop.css";
-import { CatalogProvider, ComputedOffer as ComputedProduct, SortMode, CATEGORY_OPTIONS, DEMO_BONUS_BALANCE as USER_BONUS_BALANCE, computeOffer, filterCatalog, sortCatalog, round2 } from "../catalog";
+import { CatalogProvider, ComputedOffer as ComputedProduct, SortMode, CATEGORY_OPTIONS, DEMO_BONUS_BALANCE as USER_BONUS_BALANCE, computeOffer, filterCatalog, sortCatalog } from "../catalog";
 import { useCatalog } from "../useCatalog";
 import { catalogCategory, catalogTitle, getCatalogMessages } from "../catalogMessages";
 import CatalogFeedback from "../components/CatalogFeedback";
 
-type BonusSource = "ads" | "research";
+import { createDemoBonusSnapshot, eligibleDemoBonuses, selectedDemoBonusAmount, formatDemoBonusDate, demoBonusDescription } from "../demoBonusLifecycle";
 
 function ShopDialog({title, closeLabel, close, children, wide = false}: {title: string; closeLabel: string; close: () => void; children: React.ReactNode; wide?: boolean}) {
   const dialog = useRef<HTMLDivElement>(null);
@@ -42,14 +42,6 @@ function ShopDialog({title, closeLabel, close, children, wide = false}: {title: 
   </div>;
 }
 
-interface BonusPosition {
-  id: string;
-  source: BonusSource;
-  confirmedAmount: number;
-  expiresAt: string;
-  used: boolean;
-}
-
 interface ShopProps {
   lang: string;
   provider?: CatalogProvider;
@@ -71,92 +63,6 @@ function percentileRank(sortedAsc: number[], value: number): number {
   );
 }
 
-function parseDate(s: string): Date {
-  const [dd, mm, yyyy] = s.split(".").map(Number);
-  return new Date(yyyy, mm - 1, dd);
-}
-
-function isExpired(s: string): boolean {
-  const d = parseDate(s);
-  const today = new Date();
-
-  const t = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate()
-  ).getTime();
-
-  const x = new Date(
-    d.getFullYear(),
-    d.getMonth(),
-    d.getDate()
-  ).getTime();
-
-  return x < t;
-}
-
-function buildBonusPool(): BonusPosition[] {
-  // Демо-данные: не являются реальным балансом аккаунта.
-  return [
-    {
-      id: "AD-1001",
-      source: "ads",
-      confirmedAmount: 18,
-      expiresAt: "29.10.2026",
-      used: false,
-    },
-    {
-      id: "AD-1002",
-      source: "ads",
-      confirmedAmount: 25,
-      expiresAt: "22.10.2026",
-      used: false,
-    },
-    {
-      id: "AD-1003",
-      source: "ads",
-      confirmedAmount: 12,
-      expiresAt: "10.10.2026",
-      used: false,
-    },
-    {
-      id: "AD-1004",
-      source: "ads",
-      confirmedAmount: 20,
-      expiresAt: "05.10.2026",
-      used: true,
-    },
-    {
-      id: "RS-2001",
-      source: "research",
-      confirmedAmount: 30,
-      expiresAt: "31.10.2026",
-      used: false,
-    },
-    {
-      id: "RS-2002",
-      source: "research",
-      confirmedAmount: 16,
-      expiresAt: "19.10.2026",
-      used: false,
-    },
-    {
-      id: "RS-2003",
-      source: "research",
-      confirmedAmount: 14,
-      expiresAt: "02.10.2026",
-      used: true,
-    },
-    {
-      id: "RS-2004",
-      source: "research",
-      confirmedAmount: 28,
-      expiresAt: "26.10.2026",
-      used: false,
-    },
-  ];
-}
-
 export default function Shop({ lang, provider }: ShopProps) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -164,9 +70,7 @@ export default function Shop({ lang, provider }: ShopProps) {
 
   const { items: products, status, retry } = useCatalog(provider);
 
-  const [bonusPool] = useState<BonusPosition[]>(
-    () => buildBonusPool()
-  );
+  const [bonusSnapshot] = useState(() => createDemoBonusSnapshot());
 
   const [selectedCategory, setSelectedCategory] =
     useState<string>("All categories");
@@ -234,26 +138,9 @@ export default function Shop({ lang, provider }: ShopProps) {
     navigate("/partner-not-connected");
   };
 
-  const availableBonusRows = useMemo(() => {
-    return bonusPool
-      .filter((b) => !b.used)
-      .filter((b) => !isExpired(b.expiresAt))
-      .sort(
-        (a, b) =>
-          parseDate(a.expiresAt).getTime() -
-          parseDate(b.expiresAt).getTime()
-      );
-  }, [bonusPool]);
+  const availableBonusRows = useMemo(() => eligibleDemoBonuses(bonusSnapshot), [bonusSnapshot]);
 
-  const selectedBonusSumRaw = useMemo(() => {
-    const set = new Set(selectedBonusIds);
-
-    return round2(
-      availableBonusRows
-        .filter((b) => set.has(b.id))
-        .reduce((acc, b) => acc + b.confirmedAmount, 0)
-    );
-  }, [availableBonusRows, selectedBonusIds]);
+  const selectedBonusSumRaw = useMemo(() => selectedDemoBonusAmount(bonusSnapshot, selectedBonusIds), [bonusSnapshot, selectedBonusIds]);
 
   const filteredBase = useMemo(() => filterCatalog(products,
     selectedCategory === "All categories" ? null : selectedCategory, query,
@@ -467,6 +354,7 @@ export default function Shop({ lang, provider }: ShopProps) {
         {bonusModalOpen && (
           <ShopDialog wide title={t.modalTitle} closeLabel={t.close} close={() => setBonusModalOpen(false)}>
 
+              <p>{demoBonusDescription(lang)}</p>
               {availableBonusRows.length === 0 ? (
                 <p>{t.emptyBonus}</p>
               ) : (
@@ -496,7 +384,7 @@ export default function Shop({ lang, provider }: ShopProps) {
                                 : t.research}
                             </td>
                             <td>{row.confirmedAmount} GBP</td>
-                            <td>{row.expiresAt}</td>
+                            <td><time dateTime={row.expiresAt}>{formatDemoBonusDate(row.expiresAt, lang)}</time></td>
 
                             <td className="bonus-actions-cell">
                               <button

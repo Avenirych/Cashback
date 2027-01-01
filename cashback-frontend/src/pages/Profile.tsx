@@ -18,6 +18,7 @@ import WiseAccountNotice from "../components/WiseAccountNotice";
 import { validateEmail } from "../utils/emailValidator";
 import "./Profile.css";
 import profileContent from "../content/profilePresentation.json";
+import ProfileEditor, {SyntheticProfileProvider} from "../components/ProfileEditor";
 
 const PROFILE_URL = `${BACKEND_URL}/auth/profile`;
 
@@ -374,7 +375,7 @@ function WiseEnrollment({
 
   return (
     <section aria-label={t.wiseCredentials}>
-      <form onSubmit={handleSaveCredentials} noValidate>
+      <form onSubmit={handleSaveCredentials} noValidate aria-label={t.wiseCredentials}>
         <fieldset>
           <legend>{t.wiseCredentials}</legend>
 
@@ -463,12 +464,14 @@ function WiseEnrollment({
   );
 }
 
-export default function Profile() {
-  const { user, loading, token } = useAuth();
+export default function Profile({editorProvider}: {editorProvider?: SyntheticProfileProvider} = {}) {
+  const { user, loading, token, forumUser } = useAuth();
   const { lang } = useLang();
   const t = getMessages(lang);
 
   const userId = user?.id;
+  const identity = useRef({userId, token});
+  identity.current = {userId, token};
   type ReadState = { token: string; userId: number; status: "loading" | "success" | "error"; data: ProfileData | null };
   const [read, setRead] = useState<ReadState | null>(null);
   const active = useRef<AbortController | null>(null);
@@ -560,7 +563,6 @@ export default function Profile() {
       <section className="profile-section" id="profile-personal" aria-labelledby="profile-personal-title">
         <h2 id="profile-personal-title">{copy.personal}</h2>
         <div className="profile-card">
-          {profile.avatar_url && <img className="profile-avatar" src={profile.avatar_url} alt={t.avatarAlt} />}
           <dl className="profile-details">
             <div className="profile-row"><dt>{t.name}</dt><dd data-testid="profile-name">{profile.firstName || profile.name || t.notSpecified}</dd></div>
             <div className="profile-row"><dt>{copy.surname}</dt><dd>{profile.lastName || t.notSpecified}</dd></div>
@@ -568,6 +570,14 @@ export default function Profile() {
             <div className="profile-row"><dt>{t.email}</dt><dd data-testid="profile-email">{profile.email || t.notSpecified}</dd></div>
           </dl>
         </div>
+        <ProfileEditor userId={user.id} token={token} name={profile.name || ""} lang={lang}
+          avatar={forumUser?.user_id === user.id ? forumUser.avatar_url || profile.avatar_url : profile.avatar_url}
+          provider={editorProvider} onNameSaved={name => {
+            if (identity.current.userId !== userId || identity.current.token !== token) return;
+            active.current?.abort(); active.current = null;
+            setRead(previous => ({token, userId, status: previous?.status === "success" ? "success" : "error",
+              data: {...(previous?.token === token && previous.userId === userId ? previous.data : {}), name}}));
+          }}/>
       </section>
 
       <section className="profile-section" id="profile-security" aria-labelledby="profile-security-title">
